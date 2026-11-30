@@ -167,6 +167,28 @@ try {
   assert.match(watch.text, /Live public YouTube metrics/);
   await screenshot(cdp, "dom-watch-insights.png", sessionId);
 
+  // A narrow right column used to squeeze the panel to ~250px. It should pop
+  // out as a readable floating card instead.
+  await evaluate(cdp, `(() => {
+    const inner = document.querySelector('#secondary-inner');
+    inner.style.width = '250px';
+    inner.style.maxWidth = '250px';
+  })()`, sessionId);
+  await waitFor(cdp, `document.querySelector('#perfectiq-watch-panel')?.shadowRoot?.querySelector('.panel')?.classList.contains('floating')`, sessionId);
+  const floating = await evaluate(cdp, `(() => {
+    const host = document.querySelector('#perfectiq-watch-panel');
+    return { width: parseInt(getComputedStyle(host).width, 10), position: getComputedStyle(host).position };
+  })()`, sessionId);
+  assert.equal(floating.position, "fixed");
+  assert.ok(floating.width >= 320, JSON.stringify(floating));
+  await screenshot(cdp, "dom-panel-floating.png", sessionId);
+  await evaluate(cdp, `(() => {
+    const inner = document.querySelector('#secondary-inner');
+    inner.style.width = '';
+    inner.style.maxWidth = '';
+  })()`, sessionId);
+  await waitFor(cdp, `document.querySelector('#perfectiq-watch-panel')?.shadowRoot?.querySelector('.panel')?.classList.contains('docked')`, sessionId);
+
   await waitFor(cdp, `document.querySelector('[data-perfectiq-transcript-tools]')?.shadowRoot?.querySelectorAll('.segment').length === 3`, sessionId);
   const transcript = await evaluate(cdp, `(() => {
     const root = document.querySelector('[data-perfectiq-transcript-tools]').shadowRoot;
@@ -421,8 +443,9 @@ try {
     watch: { docked: watch.docked, outlier: watch.outlier, metadataChecks: overview.checks, savedDots: firstWeek.dots },
     channel: { inline: channel.beforeTabs, similar: channel.similar, expandedTiles: sheet.tiles, responsive },
     offline: { reloadButton: offline.reload, rawErrorHidden: !offline.rawError },
+    floating: { width: floating.width, position: floating.position },
     consoleErrors: exceptions.length,
-    screenshots: ["screenshots/dom-watch-insights.png", "screenshots/dom-channel-insights.png", "screenshots/dom-panel-offline.png"],
+    screenshots: ["screenshots/dom-watch-insights.png", "screenshots/dom-channel-insights.png", "screenshots/dom-panel-floating.png", "screenshots/dom-panel-offline.png"],
   }, null, 2));
 } finally {
   cdp?.ws?.close();

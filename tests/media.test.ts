@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  downloadExtension,
   isAllowedMediaUrl,
   parsePlayerResponse,
   parsePlayerResponseScript,
@@ -218,6 +219,16 @@ test("creates portable sanitized download filenames", () => {
   assert.equal(safeDownloadFilename("CON", "audio", ""), "_CON.m4a");
   assert.equal(safeDownloadFilename("...", "video", ""), "youtube.mp4");
   assert.ok(safeDownloadFilename("x".repeat(500), "audio", "high").length <= 180);
+});
+
+test("download filenames follow the stream's real container", () => {
+  assert.equal(downloadExtension("video", "video/mp4; codecs=\"avc1\""), "mp4");
+  assert.equal(downloadExtension("video", "video/webm; codecs=\"vp9\""), "webm");
+  assert.equal(downloadExtension("audio", "audio/mp4; codecs=\"mp4a\""), "m4a");
+  assert.equal(downloadExtension("audio", "audio/webm; codecs=\"opus\""), "weba");
+  assert.equal(safeDownloadFilename("Title", "video", "720p", "webm"), "Title [720p].webm");
+  assert.equal(safeDownloadFilename("Title", "audio", "high", "weba"), "Title [high].weba");
+  assert.equal(safeDownloadFilename("Title", "video", "720p", "mp4.exe"), "Title [720p].mp4");
 });
 
 test("allows only HTTPS googlevideo hosts and subdomains", () => {

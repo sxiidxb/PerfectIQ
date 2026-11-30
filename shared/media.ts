@@ -221,10 +221,19 @@ function filenamePart(value: string): string {
   return Array.from(cleaned).slice(0, 160).join("").replace(/[. ]+$/, "");
 }
 
+export function downloadExtension(kind: "video" | "audio", mimeType: string): string {
+  const mime = mimeType.toLowerCase();
+  if (kind === "audio") {
+    return mime.includes("webm") || mime.includes("ogg") || mime.includes("opus") ? "weba" : "m4a";
+  }
+  return mime.includes("webm") ? "webm" : "mp4";
+}
+
 export function safeDownloadFilename(
   title: string,
   kind: "video" | "audio",
-  quality: string
+  quality: string,
+  extension = kind === "audio" ? "m4a" : "mp4"
 ): string {
   const safeTitle = filenamePart(title) || "youtube";
   const base = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(safeTitle)
@@ -232,10 +241,10 @@ export function safeDownloadFilename(
     : safeTitle;
   const safeQuality = Array.from(filenamePart(quality)).slice(0, 40).join("");
   const suffix = safeQuality ? ` [${safeQuality}]` : "";
-  const extension = kind === "audio" ? "m4a" : "mp4";
-  const maxBaseLength = Math.max(1, 180 - extension.length - 1 - suffix.length);
+  const safeExtension = /^[a-z0-9]{2,5}$/.test(extension) ? extension : (kind === "audio" ? "m4a" : "mp4");
+  const maxBaseLength = Math.max(1, 180 - safeExtension.length - 1 - suffix.length);
   const truncatedBase = Array.from(base).slice(0, maxBaseLength).join("").replace(/[. ]+$/, "");
-  return `${truncatedBase || "youtube"}${suffix}.${extension}`;
+  return `${truncatedBase || "youtube"}${suffix}.${safeExtension}`;
 }
 
 export function isAllowedMediaUrl(url: string): boolean {

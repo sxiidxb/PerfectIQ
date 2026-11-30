@@ -638,7 +638,7 @@ export default function Popup() {
     setToolAction("download");
     setNotice(null);
     try {
-      await send<unknown>({ type: "piq:download", format: selected, title: media.title });
+      await send<unknown>({ type: "piq:download", format: selected, title: media.title, videoId: media.videoId });
       setNotice({
         tone: "success",
         text: `Download started: ${formatName(selected)} · ${formatNote(selected)}.`,

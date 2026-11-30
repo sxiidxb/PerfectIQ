@@ -102,7 +102,16 @@ declare namespace chrome {
       conflictAction?: "uniquify" | "overwrite" | "prompt";
       headers?: Array<{ name: string; value: string }>;
     }
+    interface DownloadDelta {
+      id: number;
+      state?: { previous?: string; current?: string };
+      error?: { previous?: string; current?: string };
+    }
     function download(options: DownloadOptions, callback?: (downloadId: number) => void): void;
+    const onChanged: {
+      addListener(listener: (delta: DownloadDelta) => void): void;
+      removeListener(listener: (delta: DownloadDelta) => void): void;
+    };
   }
 
   namespace declarativeNetRequest {

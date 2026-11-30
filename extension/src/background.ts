@@ -27,6 +27,7 @@ import {
 } from "../../shared/extensionAuth";
 import type { ExtensionAccount } from "../../shared/types";
 import {
+  downloadExtension,
   isAllowedMediaUrl,
   parsePlayerResponse,
   parsePlayerResponseScript,
@@ -318,20 +319,118 @@ function chooseMediaFormat(media: PlayerMedia, kind: "video" | "audio", quality:
   return formats.find((format) => format.height > 0 && format.height <= height) ?? formats.at(-1)!;
 }
 
-async function startDownload(formatValue: unknown, titleValue: unknown): Promise<{ downloadId: number; filename: string }> {
+/**
+ * Chrome reports "File wasn't available on site" without saying why. Ask the
+ * media host for two bytes first so an expired or blocked link becomes a clear
+ * message in PerfectIQ instead of a failed download in the browser.
+ */
+async function probeMediaUrl(url: string): Promise<"ok" | "expired" | "unreachable"> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { Range: "bytes=0-1" },
+      credentials: "omit",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: controller.signal,
+    });
+    await response.body?.cancel().catch(() => undefined);
+    if (response.ok || response.status === 206 || response.status === 416) return "ok";
+    if (response.status === 401 || response.status === 403 || response.status === 410) return "expired";
+    return "unreachable";
+  } catch {
+    return "unreachable";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function watchDownload(downloadId: number, filename: string): void {
+  const listener = (delta: chrome.downloads.DownloadDelta): void => {
+    if (delta.id !== downloadId) return;
+    const state = delta.state?.current;
+    if (state === "complete") {
+      chrome.downloads.onChanged.removeListener(listener);
+      return;
+    }
+    if (state !== "interrupted") return;
+    chrome.downloads.onChanged.removeListener(listener);
+    const reason = String(delta.error?.current ?? "").toUpperCase();
+    const blocked = /NETWORK|SERVER|FORBIDDEN|UNAUTHORIZED|ACCESS_DENIED/.test(reason);
+    const message = blocked
+      ? "YouTube blocked this stream partway through. Reload the video and try another quality."
+      : `The download stopped${reason ? ` (${reason.replace(/_/g, " ").toLowerCase()})` : ""}. Try again.`;
+    showDownloadError(new Error(message));
+    try {
+      chrome.notifications?.create?.(`piq-download-${downloadId}`, {
+        type: "basic",
+        iconUrl: "icons/icon128.png",
+        title: "PerfectIQ download failed",
+        message: `${message} ${filename}`.slice(0, 240),
+      });
+    } catch {
+      // The badge and toolbar title already carry the same message.
+    }
+  };
+  chrome.downloads.onChanged.addListener(listener);
+}
+
+async function freshFormat(videoId: string, format: Partial<MediaFormat>): Promise<MediaFormat | null> {
+  try {
+    const media = await extractMedia(videoId);
+    return media.formats.find((item) => item.itag === String(format.itag))
+      ?? media.formats.find((item) => item.kind === format.kind && item.height === format.height && item.hasAudio === format.hasAudio)
+      ?? media.formats.find((item) => item.kind === format.kind && item.height === format.height)
+      ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function startDownload(
+  formatValue: unknown,
+  titleValue: unknown,
+  videoIdValue?: unknown
+): Promise<{ downloadId: number; filename: string }> {
   await requirePairing();
   if (!formatValue || typeof formatValue !== "object") throw new Error("Choose a download quality first.");
   const format = formatValue as Partial<MediaFormat>;
-  if (!isAllowedMediaUrl(String(format.url ?? ""))) throw new Error("This media URL is not supported.");
+  let url = String(format.url ?? "");
+  if (!isAllowedMediaUrl(url)) throw new Error("This media URL is not supported.");
   if (format.kind !== "video" && format.kind !== "audio") throw new Error("Choose video or audio.");
   const title = typeof titleValue === "string" ? titleValue : "YouTube video";
   const quality = format.kind === "audio"
     ? format.label || format.qualityLabel || "audio"
     : `${format.label || format.qualityLabel || `${format.height || "video"}p`}${format.kind === "video" && !format.hasAudio ? " video-only" : ""}`;
-  const filename = safeDownloadFilename(title, format.kind, quality);
+  const filename = safeDownloadFilename(
+    title,
+    format.kind,
+    quality,
+    downloadExtension(format.kind, String(format.mimeType ?? ""))
+  );
+
+  let probe = await probeMediaUrl(url);
+  const videoId = typeof videoIdValue === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(videoIdValue) ? videoIdValue : "";
+  if (probe === "expired" && videoId) {
+    // Signed media links expire; read the video again and retry with a fresh one.
+    const fresh = await freshFormat(videoId, format);
+    if (fresh?.url) {
+      url = fresh.url;
+      probe = await probeMediaUrl(url);
+    }
+  }
+  if (probe === "expired") {
+    throw new Error("This media link expired. Reload the video, open it again, and retry the download.");
+  }
+  if (probe === "unreachable") {
+    throw new Error("YouTube's media server did not answer. Check your connection and try again.");
+  }
+
   const downloadId = await new Promise<number>((resolve, reject) => {
     chrome.downloads.download({
-      url: String(format.url),
+      url,
       filename,
       saveAs: false,
       conflictAction: "uniquify",
@@ -341,6 +440,7 @@ async function startDownload(formatValue: unknown, titleValue: unknown): Promise
       else resolve(id);
     });
   });
+  watchDownload(downloadId, filename);
   return { downloadId, filename };
 }
 
@@ -886,7 +986,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message?.type === "piq:download") {
-    startDownload(message.format, message.title)
+    startDownload(message.format, message.title, message.videoId)
       .then((data) => sendResponse({ data }))
       .catch((error) =>
         sendResponse({ error: error instanceof Error ? error.message : "The download could not be started." })

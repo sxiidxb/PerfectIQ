@@ -863,6 +863,27 @@ const PANEL_STYLE = `${SHARED_STYLE}
 .pill.v { background: rgba(143,160,173,.14); color: #c2ccd4; }
 .foot { border-top-color: rgba(255,255,255,.08); }
 .link { font-weight: 500; }
+
+/* Readability: a roomier docked panel, and a floating panel when the page's
+   right column is too narrow to fit it without squeezing every row. */
+.body { padding: 14px; gap: 13px; }
+.panel.docked .body { max-height: clamp(320px, calc(100vh - 300px), 560px); }
+.panel.floating { border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.panel.floating .body { max-height: calc(100vh - 320px); }
+.panel.floating .head { padding: 10px 12px; }
+.panel.floating .body { padding: 14px 15px; }
+.vrow { padding: 9px; }
+.vrow img { width: 96px; }
+.vrow .vt { font-size: 12px; }
+.vrow .vm { font-size: 11px; }
+.metric strong { font-size: 20px; }
+.hero-sub { font-size: 12px; }
+.chart-title { font-size: 13px; }
+.chart-sub { font-size: 10.5px; }
+.tab { padding: 7px 5px; font-size: 11.5px; }
+.sect-title { font-size: 12.5px; }
+.foot { padding: 10px 14px; }
+.empty, .baseline-note, .ai-note, .data-note { font-size: 11.5px; line-height: 1.55; }
 `;
 
 function ensurePanel(): ShadowRoot {
@@ -880,6 +901,30 @@ function ensurePanel(): ShadowRoot {
  * Watch pages: sit in YouTube's own right column, above "Up next", instead of
  * floating over the player. Everything else keeps the fixed corner card.
  */
+const watchedRails = new WeakSet<Element>();
+
+function floatPanel(): void {
+  if (!panelHost) return;
+  panelHost.style.position = "fixed";
+  panelHost.style.right = "16px";
+  panelHost.style.top = "76px";
+  panelHost.style.bottom = "auto";
+  panelHost.style.width = "min(392px, calc(100vw - 24px))";
+  panelHost.style.maxHeight = "calc(100vh - 96px)";
+  panelHost.style.zIndex = "2147483000";
+}
+
+function resetPanelPosition(): void {
+  if (!panelHost) return;
+  panelHost.style.position = "";
+  panelHost.style.right = "";
+  panelHost.style.top = "";
+  panelHost.style.bottom = "";
+  panelHost.style.width = "";
+  panelHost.style.maxHeight = "";
+  panelHost.style.zIndex = "";
+}
+
 function dockPanel() {
   if (!panelHost) return;
   const panel = panelShadow?.querySelector<HTMLElement>(".panel");
@@ -888,15 +933,33 @@ function dockPanel() {
     document.querySelector<HTMLElement>("ytd-watch-flexy #secondary");
   panelHost.style.display = "block";
 
+  if (inner && typeof ResizeObserver !== "undefined" && !watchedRails.has(inner)) {
+    watchedRails.add(inner);
+    new ResizeObserver(() => dockPanel()).observe(inner);
+  }
+
   // Highest slot in the rail: above the playlist/queue cards and "Up next".
   if (location.pathname === "/watch" && panel && inner) {
+    const railWidth = inner.clientWidth || 0;
+    // A 250px rail squeezes every row, so float at a readable width instead.
+    if (railWidth > 0 && railWidth < 300) {
+      panel.classList.remove("docked");
+      panel.classList.add("floating");
+      if (panelHost.parentElement !== document.documentElement) document.documentElement.appendChild(panelHost);
+      floatPanel();
+      return;
+    }
+    resetPanelPosition();
+    panel.classList.remove("floating");
     panel.classList.add("docked");
     if (panelHost.parentElement !== inner) inner.insertBefore(panelHost, inner.firstChild);
     panelHost.style.display = "block";
     return;
   }
 
+  resetPanelPosition();
   panel?.classList.remove("docked");
+  panel?.classList.remove("floating");
   panelHost.style.display = "none";
 }
 

@@ -3,9 +3,19 @@ import { Icon } from "../components/icons";
 
 const RELEASES: { version: string; date: string; note?: string; items: string[] }[] = [
   {
-    version: "1.11.3",
+    version: "1.12.0",
     date: "30 November 2026",
     note: "Current release",
+    items: [
+      "The watch panel no longer squeezes into a narrow column: when the page's right rail is under 300px it floats at a readable 392px width, with a roomier body, larger metrics and bigger thumbnails.",
+      "Downloads are named after the real container — mp4, webm, m4a or weba — instead of a browser-guessed extension.",
+      "An expired media link is refreshed automatically before the download starts, and a blocked or interrupted download now says why instead of failing silently.",
+      "The popup is 24px wider so quality choices and menu rows have room to breathe.",
+    ],
+  },
+  {
+    version: "1.11.3",
+    date: "30 November 2026",
     items: [
       "Updating or reloading the extension no longer leaves open YouTube tabs showing “Extension context invalidated.”",
       "The watch panel and channel card now explain that the page needs a reload and offer a Reload page button.",
