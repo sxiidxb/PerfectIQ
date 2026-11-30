@@ -26,8 +26,8 @@ const CHROMIUM_DETAILS: Record<Exclude<BrowserId, "firefox">, { location: string
     note: "Helium builds can expose Chromium's extension controls in different places. Use Developer mode and Load unpacked when available; do not drop the ZIP onto a web page.",
   },
   arc: {
-    location: "arc://extensions",
-    note: "Arc uses Chromium extension packaging. Keep Developer mode enabled after loading so Arc does not disable the unpacked extension.",
+    location: "chrome://extensions",
+    note: "Arc uses Chromium extension packaging, so chrome://extensions opens its extension manager. Keep Developer mode enabled after loading so Arc does not disable the unpacked extension.",
   },
   edge: {
     location: "edge://extensions",

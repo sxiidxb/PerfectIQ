@@ -137,6 +137,27 @@ export default function DownloadPage() {
         )}
       </section>
 
+      {release && (
+        <section className="public-section" aria-labelledby="direct-heading">
+          <div className="section-head">
+            <span className="eyebrow">Direct downloads</span>
+            <h2 id="direct-heading">Both archives, one click each.</h2>
+            <p>Chromium ZIP for Brave, Chrome, Helium, Arc and Edge. Firefox ZIP for the temporary add-on loader. Checksums are published in <a href={`${import.meta.env.BASE_URL}downloads/release.json`}>release.json</a>.</p>
+          </div>
+          <div className="download-links">
+            {(["chrome", "firefox"] as const).map((id) => {
+              const entry = artifactFor(id, release, import.meta.env.BASE_URL);
+              return (
+                <a key={id} className="btn btn-primary" href={entry.href} download={entry.filename}>
+                  <Icon name="download" size={16} />
+                  {BROWSERS[id].family === "chromium" ? "Chromium" : "Firefox"} ZIP · {formatBytes(entry.size)}
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="public-section" aria-labelledby="verify-heading">
         <div className="section-head">
           <span className="eyebrow">Optional file check</span>
