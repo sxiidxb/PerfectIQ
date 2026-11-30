@@ -1,17 +1,17 @@
 {
-  "version": "1.11.1",
+  "version": "1.11.2",
   "files": [
     {
       "browser": "chromium",
       "url": "/downloads/perfectiq-chromium.zip",
-      "size": 295156,
-      "sha256": "b703dac9ff9e384de81351cc4f0445f760f9a7ccef32d9e8efee89b7ea93c49c"
+      "size": 296655,
+      "sha256": "672fb5be2a31f4ca184bf2e12cbe9b9e88b125c6cbaff3b546f0f7da2f6a1fb4"
     },
     {
       "browser": "firefox",
       "url": "/downloads/perfectiq-firefox.zip",
-      "size": 295515,
-      "sha256": "0860555db8b25fde53e57341def30514e9f79bd99fcff7821b287965aec1a640"
+      "size": 297018,
+      "sha256": "4946ba2253f9f78b5edbb02d901b021d72082cc82de3ac8685803691e221b398"
     }
   ]
 }
