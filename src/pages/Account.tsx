@@ -15,20 +15,35 @@ import {
 function ConfigurationNotice() {
   return (
     <section className="account-card configuration-card">
-      <span className="config-icon"><Icon name="info" size={22} /></span>
-      <h2>Supabase configuration needed</h2>
-      <p>Passwordless sign-in and extension pairing are unavailable until this website is connected to a Supabase project.</p>
-      <ol>
-        <li>Create a Supabase project and enable Email magic-link sign-in.</li>
-        <li>Add the deployed website URL to Auth → URL Configuration, including its path.</li>
-        <li>Set the website build variables shown below. Use the public anon key only.</li>
-        <li>Apply the SQL migration, deploy the <code>perfectiq-pair</code> Edge Function, and set its server-only <code>SUPABASE_SERVICE_ROLE_KEY</code> secret.</li>
-      </ol>
-      <div className="env-block">
-        <code>VITE_SUPABASE_URL=</code>
-        <code>VITE_SUPABASE_ANON_KEY=</code>
+      <span className="config-icon"><Icon name="check" size={22} /></span>
+      <h2>No account needed</h2>
+      <p>
+        PerfectIQ is free, unlimited and local-first. Panels, the watchlist, its alerts and your settings
+        live in your browser — there is nothing to sign up for and no subscription to keep.
+      </p>
+      <ul className="fit-notes">
+        <li>Install the extension and add your own free YouTube API key for live data.</li>
+        <li>The unlimited watchlist and its desktop alerts run on your device.</li>
+        <li>This deployment has no account server, so sign-in and pairing are switched off on purpose.</li>
+      </ul>
+      <div className="download-links">
+        <a className="btn btn-primary" href="#/download"><Icon name="download" size={15} /> Download PerfectIQ</a>
+        <a className="btn btn-ghost" href="#/install"><Icon name="external" size={15} /> Installation guide</a>
       </div>
-      <p className="fine-print">Never put a service-role key in a VITE variable, website bundle, extension package or browser storage. Empty values intentionally leave sign-in disabled.</p>
+      <details className="account-details">
+        <summary>Self-hosting? Enable optional accounts</summary>
+        <ol>
+          <li>Create a Supabase project and enable Email magic-link sign-in.</li>
+          <li>Add the deployed website URL to Auth → URL Configuration, including its path.</li>
+          <li>Set the website build variables below. Use the public anon key only.</li>
+          <li>Apply the SQL migration, deploy the <code>perfectiq-pair</code> Edge Function, and set its server-only <code>SUPABASE_SERVICE_ROLE_KEY</code> secret.</li>
+        </ol>
+        <div className="env-block">
+          <code>VITE_SUPABASE_URL=</code>
+          <code>VITE_SUPABASE_ANON_KEY=</code>
+        </div>
+        <p className="fine-print">Never put a service-role key in a VITE variable, website bundle, extension package or browser storage. Empty values intentionally leave sign-in disabled, and the extension works without an account either way.</p>
+      </details>
     </section>
   );
 }
@@ -206,12 +221,24 @@ export default function AccountPage({ connect = false }: { connect?: boolean }) 
     <PublicLayout active={connect ? "connect" : "account"}>
       <section className="public-hero compact">
         <span className="eyebrow">{connect ? "Connect extension" : "Your account"}</span>
-        <h1>{connect ? <>Pair PerfectIQ<br /><span className="grad">with your account.</span></> : <>Account and<br /><span className="grad">extension access.</span></>}</h1>
-        <p>Downloads stay open. Using the extension requires a signed-in PerfectIQ account and a one-time device pairing code.</p>
+        <h1>
+          {!configured ? (
+            <>No account.<br /><span className="grad">No paywall. No expiry.</span></>
+          ) : connect ? (
+            <>Pair PerfectIQ<br /><span className="grad">with your account.</span></>
+          ) : (
+            <>Account and<br /><span className="grad">extension access.</span></>
+          )}
+        </h1>
+        <p>
+          {!configured
+            ? "Everything PerfectIQ needs runs on your device. Downloads stay open, and the extension works with no sign-up at all."
+            : "Accounts are optional here. Signing in only pairs a browser with this deployment; the extension and its panels work without it."}
+        </p>
       </section>
 
       {loading ? (
-        <div className="release-loading account-loading"><Spinner /> Restoring your Supabase session…</div>
+        <div className="release-loading account-loading"><Spinner /> Restoring your session…</div>
       ) : !configured ? (
         <ConfigurationNotice />
       ) : !user ? (

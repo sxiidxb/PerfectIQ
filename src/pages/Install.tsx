@@ -124,14 +124,14 @@ export default function InstallPage({ browser }: { browser?: BrowserId }) {
 
         <aside className="install-side">
           <section className="side-card">
-            <span className="eyebrow">Required to use the extension</span>
-            <h2>Connect your account</h2>
+            <span className="eyebrow">No account needed</span>
+            <h2>Start using it right away</h2>
             <ol>
-              <li>Open the PerfectIQ account page and sign in with an email magic link.</li>
-              <li>Generate a short-lived pairing code.</li>
-              <li>Enter that code in the installed extension. Each code works once.</li>
+              <li>Load the extracted folder using the steps beside this card.</li>
+              <li>Open PerfectIQ settings and add your free YouTube API key for live data.</li>
+              <li>That is it — panels, watchlist and alerts run on your device.</li>
             </ol>
-            <a className="btn btn-primary btn-block" href="#/account">Open account <Icon name="external" size={14} /></a>
+            <a className="btn btn-ghost btn-block" href="#/help">Troubleshooting <Icon name="external" size={14} /></a>
           </section>
           {artifact && (
             <section className="side-card checksum-card">
