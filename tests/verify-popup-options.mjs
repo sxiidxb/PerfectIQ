@@ -306,7 +306,7 @@ try {
   assert.match(popup.title, /practical guide/i);
   assert.equal(popup.account, "creator@example.test");
   assert.equal(popup.free, "Free · unlimited");
-  assert.equal(popup.menuRows, 11);
+  assert.equal(popup.menuRows, 12);
   assert.equal(popup.qualityBeforeLoad, false);
   assert.equal(popup.forbidden, false);
 

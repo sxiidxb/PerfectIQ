@@ -1413,7 +1413,10 @@ window.addEventListener("piq:magic-fill", (event) => {
   render();
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+// Guarded so the module also loads in a plain page (tests, previews) where the
+// extension runtime APIs are absent.
+const studioRuntime = (globalThis as { chrome?: typeof chrome }).chrome?.runtime;
+studioRuntime?.onMessage?.addListener((message, _sender, sendResponse) => {
   if (message?.type !== "piq:diagnostics") return;
   sendResponse({ data: buildDiagnosticReport() });
 });

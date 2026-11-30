@@ -5,14 +5,14 @@ export const BUNDLED_RELEASE: unknown = {
     {
       "browser": "chromium",
       "url": "/downloads/perfectiq-chromium.zip",
-      "size": 288414,
-      "sha256": "417b2391895c749e1c793a62a5a4ee2be31b45457bd519470d0fccb898f3e5ff"
+      "size": 288453,
+      "sha256": "596e71ed2baad9846e579884939e1300b87d1704dfc6e53f4f3eea23c98e3e04"
     },
     {
       "browser": "firefox",
       "url": "/downloads/perfectiq-firefox.zip",
-      "size": 288757,
-      "sha256": "ef98c703cbbf75d2b16ec0c6cc5016028e881f28f6adf26cdd3eb1349d8dadc9"
+      "size": 288796,
+      "sha256": "106674f04c6a1ccd2f11c1641a175c233b0e88a427844411050e139ff7fbfed2"
     }
   ]
 };
