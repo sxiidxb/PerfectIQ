@@ -19,6 +19,7 @@
     "test:web": "node tests/verify-website.mjs",
     "package:ext": "npm run build:ext && npm run build:firefox && node scripts/package-extension.ts",
     "build:release": "npm run package:ext && npm run build",
+    "publish:pages": "bun run scripts/publish-pages.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

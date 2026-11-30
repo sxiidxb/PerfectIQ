@@ -9,12 +9,14 @@
  * Everything is rendered inside shadow roots so YouTube's CSS cannot leak in.
  */
 
-import type { Channel, ChannelPanelData, ChangeEvent, Video, VideoPanelData } from "../../shared/types";
-import type { CoachActionResult } from "../../shared/coachActions";
+import type { Channel, ChannelPanelData, ChangeEvent, KeywordReport, Video, VideoPanelData } from "../../shared/types";
+import { buildCoachActions, type CoachActionResult } from "../../shared/coachActions";
 import { parsePlayerResponseScript } from "../../shared/media";
 import type { PlayerMedia } from "../../shared/media";
 import { analyzeMetadata } from "../../shared/score";
-import { buildViewSeries, inferKeyword } from "../../shared/insights";
+import { buildViewSeries, inferKeyword, median } from "../../shared/insights";
+import { estMonthlyRevenue, secondsFromLabel } from "../../shared/estimate";
+import { demoSimilarChannels } from "../../shared/demo";
 import type { ViewPoint, ViewRange } from "../../shared/insights";
 import { openChannelStats } from "./channelStats";
 import { syncFeedBadges } from "./feedBadges";
@@ -49,7 +51,7 @@ let hidden = false;
 let collapsed = false;
 let channelCollapsed = false;
 let channelClosed = false;
-let panelTab: "views" | "overview" | "coach" = "views";
+let panelTab: "views" | "overview" | "keywords" | "coach" = "views";
 let range: ViewRange = "28d";
 let channelTrend: "views" | "subscribers" = "views";
 let showVphTip = false;
@@ -59,6 +61,10 @@ let current: VideoPanelData | null = null;
 let coachResult: CoachActionResult | null = null;
 let coachBusy = false;
 let coachError = "";
+let keywordReport: KeywordReport | null = null;
+let keywordKey = "";
+let keywordBusy = false;
+let keywordError = "";
 
 function compact(n: number): string {
   if (!Number.isFinite(n)) return "0";
@@ -146,11 +152,8 @@ function send<T>(message: unknown): Promise<T> {
 }
 
 function openStudio(route: string) {
-  try {
-    chrome.runtime.sendMessage({ type: "piq:open-panel", route });
-  } catch {
-    // ignore
-  }
+  if (!/^[a-z-]+$/.test(route)) return;
+  window.open(`https://perfectiq.us.ci/#/${route}`, "_blank", "noopener,noreferrer");
 }
 
 /* ------------------------------------------------------------------ */
@@ -459,7 +462,7 @@ function renderChannelCard(data: ChannelPanelData) {
       ${
         similar.length
           ? `<div class="similar">
-              <div class="similar-label">Similar channels <span class="mut">· matched by shared video topics</span></div>
+              <div class="similar-label">Channel alternatives <span class="mut">· matched by shared video topics</span></div>
               <div class="similar-row">
                 ${similar
                   .slice(0, 3)
@@ -470,8 +473,9 @@ function renderChannelCard(data: ChannelPanelData) {
                     <div class="txt">
                       <div class="nm">${escapeHtml(c.title)}</div>
                       <div class="sb">${compact(c.subscribers)} subscribers</div>
+                      <div class="sb">${compact(c.avgViews)} avg. views</div>
                     </div>
-                    <button class="follow" data-follow="${escapeHtml(c.handle || c.id)}" aria-label="Open ${escapeHtml(c.title)}">+</button>
+                    <button class="follow" data-follow="${escapeHtml(c.handle || c.id)}" aria-label="Open ${escapeHtml(c.title)}">Open</button>
                   </div>`
                   )
                   .join("")}
@@ -619,6 +623,12 @@ function renderChannelFallback(channel: Channel, videos: Video[]) {
           channel.videos
         )}</div></div>
       </div>
+      <div class="revenue-callout">
+        <div><span>Estimated monthly earnings</span><strong>${money(
+          channel.estimatedMonthlyRevenue || estMonthlyRevenue(videos)
+        )}</strong></div>
+        <span>public-view estimate · recent uploads</span>
+      </div>
       <div class="loading">Public channel data loaded. More history becomes available as PerfectIQ saves snapshots on this device.</div>
     </div>
   `;
@@ -678,6 +688,37 @@ const PANEL_STYLE = `${SHARED_STYLE}
   font-variant-numeric: tabular-nums; }
 .hero-stat span { font-size: 8.5px; letter-spacing: .07em; text-transform: uppercase;
   color: ${MUTED}; }
+.ring { width: 50px; height: 50px; flex-shrink: 0; overflow: visible; }
+.ring .bg { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 4; }
+.ring .fg { fill: none; stroke: #c9ff4a; stroke-width: 4; stroke-linecap: round;
+  transform: rotate(-90deg); transform-origin: 50% 50%;
+  filter: drop-shadow(0 0 5px rgba(201,255,74,.35)); }
+.ring.mid .fg { stroke: #ffd489; filter: none; }
+.ring.low .fg { stroke: #ff9b9b; filter: none; }
+.ring text { fill: #f4f7f9; font-size: 17px; font-weight: 750; letter-spacing: -.05em;
+  text-anchor: middle; font-variant-numeric: tabular-nums; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 2px 9px; margin-top: 3px;
+  font-size: 9.5px; color: ${MUTED}; }
+.hero-meta b { color: #dfe7ee; font-weight: 650; }
+.kw-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kw-tile { padding: 9px 6px; border-radius: 9px; background: #171c20;
+  border: 1px solid rgba(255,255,255,.06); text-align: center; }
+.kw-tile span { display: block; font-size: 8.5px; letter-spacing: .08em;
+  text-transform: uppercase; color: ${MUTED}; }
+.kw-tile strong { display: block; margin-top: 3px; font-size: 16px; font-weight: 700;
+  letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.kw-list { display: flex; flex-direction: column; gap: 6px; }
+.kw-row { display: grid; grid-template-columns: 1fr 34px; gap: 8px; align-items: center;
+  padding: 7px 8px; border-radius: 8px; background: #171c20;
+  border: 1px solid rgba(255,255,255,.05); }
+.kw-row .term { font-size: 11px; font-weight: 600; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.kw-bar { margin-top: 4px; height: 4px; border-radius: 999px;
+  background: rgba(255,255,255,.08); overflow: hidden; }
+.kw-bar i { display: block; height: 100%; border-radius: 999px; background: #c9ff4a; }
+.kw-bar.mid i { background: #ffd489; }
+.kw-bar.low i { background: #ff9b9b; }
+.kw-row b { font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
 
 .tabs { display: flex; gap: 4px; padding: 8px; background: #0e1114;
   border-bottom: 1px solid rgba(255,255,255,.07); }
@@ -983,6 +1024,19 @@ function changeRow(change: ChangeEvent): string {
     </div>`;
 }
 
+function scoreRing(score: number): string {
+  const value = Math.max(0, Math.min(100, Math.round(score)));
+  const radius = 22;
+  const circumference = 2 * Math.PI * radius;
+  const dash = (circumference * value) / 100;
+  const tone = value >= 65 ? "" : value >= 45 ? "mid" : "low";
+  return `<svg class="ring ${tone}" viewBox="0 0 56 56" role="img" aria-label="PerfectIQ score ${value} out of 100">
+    <circle class="bg" cx="28" cy="28" r="${radius}" />
+    <circle class="fg" cx="28" cy="28" r="${radius}" stroke-dasharray="${dash.toFixed(1)} ${circumference.toFixed(1)}" />
+    <text x="28" y="33.5">${value}</text>
+  </svg>`;
+}
+
 function renderViewsTab(data: VideoPanelData): string {
   const { video, changes, baseline } = data;
   const points = buildViewSeries(video, data.history, range);
@@ -1113,6 +1167,76 @@ function renderOverviewTab(data: VideoPanelData): string {
   `;
 }
 
+function renderKeywordsTab(data: VideoPanelData): string {
+  const keyword = inferKeyword(data.video.title) || data.video.title;
+  const report = keywordReport;
+  if (keywordBusy && !report) {
+    return `
+      <div class="data-note">Target keyword inferred from this title: “${escapeHtml(keyword)}”</div>
+      <div class="empty">Researching demand, competition and related terms…</div>`;
+  }
+  if (!report) {
+    return `
+      <div class="data-note">Target keyword inferred from this title: “${escapeHtml(keyword)}”</div>
+      ${keywordError ? `<div class="empty">${escapeHtml(keywordError)}</div>` : `<div class="empty">See demand, competition and related terms for this video's topic.</div>`}
+      <button class="primary" data-act="kw-load" ${keywordBusy ? "disabled" : ""}>Research this keyword</button>
+      <div class="ai-note">Volume and competition are PerfectIQ estimates derived from public search results, not YouTube Analytics.</div>
+      <button class="link" data-act="kw-site">Open keyword research in PerfectIQ ↗</button>`;
+  }
+  const related = report.related ?? [];
+  const tags = data.video.tags ?? [];
+  return `
+    <div class="data-note">Target “${escapeHtml(report.keyword)}” · ${compact(report.totalResults)} competing results · updated ${new Date(report.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div>
+    <div class="kw-tiles">
+      <div class="kw-tile"><span>Volume</span><strong>${compact(report.volume)}</strong></div>
+      <div class="kw-tile"><span>Competition</span><strong>${Math.round(report.competition)}</strong></div>
+      <div class="kw-tile"><span>Opportunity</span><strong>${Math.round(report.opportunity)}</strong></div>
+    </div>
+    <div class="sect">
+      <div class="sect-head"><span class="sect-title">Related keywords</span><span style="flex:1"></span><span class="mut">${related.length}</span></div>
+      <div class="kw-list">
+        ${related.slice(0, 8).map((term) => {
+          const tone = term.opportunity >= 65 ? "" : term.opportunity >= 45 ? "mid" : "low";
+          return `<div class="kw-row">
+            <div><div class="term">${escapeHtml(term.term)}</div><div class="kw-bar ${tone}"><i style="width:${Math.max(3, Math.min(100, term.opportunity))}%"></i></div></div>
+            <b class="mut">${Math.round(term.opportunity)}</b>
+          </div>`;
+        }).join("") || `<div class="empty">No related terms returned.</div>`}
+      </div>
+    </div>
+    ${tags.length ? `<div class="sect"><div class="sect-head"><span class="sect-title">Tags on this video</span><span style="flex:1"></span><span class="mut">${tags.length}</span></div><div class="ai-note">${tags.slice(0, 12).map(escapeHtml).join(" · ")}</div></div>` : ""}
+    <div class="ai-note">Volume, competition and opportunity are estimates from public search results. They are not YouTube Analytics data.</div>
+    <button class="ghost" data-act="kw-load" ${keywordBusy ? "disabled" : ""}>Refresh keyword data</button>
+    <button class="link" data-act="kw-site">Open keyword research in PerfectIQ ↗</button>`;
+}
+
+async function loadKeywords(): Promise<void> {
+  if (!current || keywordBusy) return;
+  const keyword = inferKeyword(current.video.title) || current.video.title;
+  if (!keyword.trim()) return;
+  if (keywordReport && keywordKey === keyword) return;
+  keywordBusy = true;
+  keywordError = "";
+  renderPanel();
+  try {
+    const report = await send<KeywordReport>({ type: "piq:api", method: "keywords", q: keyword });
+    if (!current) return;
+    if ((inferKeyword(current.video.title) || current.video.title) !== keyword) return;
+    if (!report || typeof report.volume !== "number") {
+      throw new Error("PerfectIQ returned an incomplete keyword report.");
+    }
+    keywordReport = report;
+    keywordKey = keyword;
+  } catch (error) {
+    keywordError = /unknown method/i.test(error instanceof Error ? error.message : "")
+      ? "Keyword research is unavailable in this build. Update the extension."
+      : friendly(error, "Could not load keyword data.");
+  } finally {
+    keywordBusy = false;
+    renderPanel();
+  }
+}
+
 function renderCoachTab(data: VideoPanelData): string {
   const actions = coachResult?.actions ?? [];
   return `
@@ -1142,6 +1266,7 @@ function renderCoachTab(data: VideoPanelData): string {
       coachBusy ? "Thinking…" : coachResult ? "Generate again" : "Ask the AI coach"
     }</button>
     <div class="ai-note">Actions use supplied public metrics only. CTR, retention and watch time are not inferred.</div>
+    <button class="link" data-act="coach-site">Open AI Coach in PerfectIQ ↗</button>
   `;
 }
 
@@ -1157,8 +1282,10 @@ function renderPanel() {
   const body =
     panelTab === "views"
       ? renderViewsTab(data)
-      : panelTab === "overview"
+      :     panelTab === "overview"
       ? renderOverviewTab(data)
+      : panelTab === "keywords"
+      ? renderKeywordsTab(data)
       : renderCoachTab(data);
 
   const score = Math.round(data.video.score);
@@ -1175,6 +1302,7 @@ function renderPanel() {
           [
             ["views", "Views"],
             ["overview", "Overview"],
+            ["keywords", "Keywords"],
             ["coach", "AI Coach"],
           ] as const
         )
@@ -1183,6 +1311,17 @@ function renderPanel() {
       </div>
       <button class="iconb" data-act="collapse" title="Collapse">${collapsed ? "+" : "–"}</button>
       <button class="iconb" data-act="hide" title="Hide">×</button>
+    </div>
+    <div class="hero">
+      ${scoreRing(score)}
+      <div class="hero-txt">
+        <div class="hero-label">PerfectIQ score</div>
+        <div class="hero-sub ${score >= 65 ? "" : score >= 45 ? "mid" : "low"}">${grade} · ${escapeHtml(outlier)}</div>
+        <div class="hero-meta">
+          ${data.channel ? `<span><b>${compact(data.channel.subscribers)}</b> subscribers</span><span><b>${compact(data.channel.views)}</b> channel views</span>` : ""}
+          <span><b>${money(data.channel ? data.channel.estimatedMonthlyRevenue : data.video.estRevenue)}</b> est. monthly</span>
+        </div>
+      </div>
     </div>
     <div class="body">${body}</div>
     <div class="foot">
@@ -1195,6 +1334,7 @@ function renderPanel() {
     button.addEventListener("click", () => {
       panelTab = (button.dataset.tab as typeof panelTab) ?? "views";
       renderPanel();
+      if (panelTab === "keywords" && !keywordReport && !keywordBusy) void loadKeywords();
     });
   });
 
@@ -1239,7 +1379,21 @@ function renderPanel() {
     changeFilter = "all";
     renderPanel();
   });
+  panel.querySelectorAll("[data-act='kw-load']").forEach((el) =>
+    el.addEventListener("click", () => void loadKeywords())
+  );
+  panel.querySelector("[data-act='kw-site']")?.addEventListener("click", () => openWeb("keywords"));
   panel.querySelector("[data-act='coach']")?.addEventListener("click", () => void runCoach());
+  panel.querySelector("[data-act='coach-site']")?.addEventListener("click", () => openWeb("coach"));
+}
+
+/** Open one of PerfectIQ's own pages, from a content-script panel. */
+function openWeb(route: string): void {
+  try {
+    chrome.runtime.sendMessage({ type: "piq:open-panel", route });
+  } catch {
+    window.open(chrome.runtime.getURL(`panel.html#/${route}`), "_blank", "noopener");
+  }
 }
 
 async function runCoach() {
@@ -1248,25 +1402,34 @@ async function runCoach() {
   coachError = "";
   renderPanel();
   const video = current.video;
+  const input = {
+    title: video.title,
+    channelTitle: current.channel?.title ?? video.channelTitle,
+    views: video.views,
+    likes: video.likes,
+    comments: video.comments,
+    engagementRate: video.engagementRate,
+    viewsPerHour: video.viewsPerHour,
+    score: video.score,
+    ageDays: Math.max(0, (Date.now() - new Date(video.publishedAt).getTime()) / 864e5),
+    tags: video.tags,
+    outlier: current.baseline?.medianViews ? video.views / current.baseline.medianViews : undefined,
+  };
   try {
-    const result = await send<CoachActionResult>({
-      type: "piq:api",
-      method: "coach",
-      title: video.title,
-      channelTitle: current.channel?.title ?? video.channelTitle,
-      views: video.views,
-      likes: video.likes,
-      comments: video.comments,
-      engagementRate: video.engagementRate,
-      viewsPerHour: video.viewsPerHour,
-      score: video.score,
-      ageDays: Math.max(0, (Date.now() - new Date(video.publishedAt).getTime()) / 864e5),
-      tags: video.tags,
-      outlier: current.baseline?.medianViews ? video.views / current.baseline.medianViews : undefined,
-    });
+    const result = await send<CoachActionResult>({ type: "piq:api", method: "coach", ...input });
+    if (!result || !Array.isArray(result.actions) || typeof result.summary !== "string") {
+      throw new Error("PerfectIQ returned an incomplete coach response.");
+    }
     coachResult = result;
   } catch (error) {
-    coachError = error instanceof Error ? error.message : "The AI coach could not answer.";
+    // The coach must never dead-end: fall back to the deterministic local
+    // action set for any transport or provider failure.
+    try {
+      coachResult = buildCoachActions(input);
+      coachError = "";
+    } catch {
+      coachError = error instanceof Error ? error.message : "The AI coach could not answer.";
+    }
   } finally {
     coachBusy = false;
     renderPanel();
@@ -1286,6 +1449,10 @@ function clearVideoUi() {
   current = null;
   coachResult = null;
   coachError = "";
+  keywordReport = null;
+  keywordKey = "";
+  keywordBusy = false;
+  keywordError = "";
   showVphTip = false;
   showOutlierTip = false;
 }
