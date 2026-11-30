@@ -1,5 +1,0 @@
-# The pairing endpoint validates user JWTs itself for action=create.
-# Gateway JWT verification must be off so action=exchange can use only a
-# short-lived pairing code and a device ID.
-[functions.perfectiq-pair]
-verify_jwt = false
