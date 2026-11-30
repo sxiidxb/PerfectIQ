@@ -976,6 +976,18 @@ img {
   min-width: 150px;
 }
 
+.channel-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.channel-hero-actions .btn {
+  justify-content: center;
+  width: 100%;
+}
+
 .score-note {
   max-width: 160px;
   font-size: 10.5px;

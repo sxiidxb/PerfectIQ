@@ -16,22 +16,27 @@ import {
 
 const root = resolve(import.meta.dirname, "..");
 const release = validateRelease(JSON.parse(readFileSync(resolve(root, "public/downloads/release.json"), "utf8")));
+const packageVersion = (JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")) as { version: string }).version;
 
 test("all six browsers map to the correct release family", () => {
   assert.deepEqual(BROWSER_IDS, ["brave", "chrome", "helium", "arc", "edge", "firefox"]);
   for (const browser of BROWSER_IDS) {
     assert.equal(browserFamily(browser), browser === "firefox" ? "firefox" : "chromium");
-    const artifact = artifactFor(browser, release, "/PerfectIQ/");
+    const artifact = artifactFor(browser, release, "https://perfectiq.us.ci/");
     assert.equal(artifact.href, browser === "firefox"
-      ? "/PerfectIQ/downloads/perfectiq-firefox.zip"
-      : "/PerfectIQ/downloads/perfectiq-chromium.zip");
+      ? "https://perfectiq.us.ci/downloads/perfectiq-firefox.zip"
+      : "https://perfectiq.us.ci/downloads/perfectiq-chromium.zip");
+    const relative = artifactFor(browser, release, "./");
+    assert.equal(relative.href, browser === "firefox"
+      ? "./downloads/perfectiq-firefox.zip"
+      : "./downloads/perfectiq-chromium.zip");
   }
   assert.equal(isBrowserId("opera"), false);
   assert.equal(isBrowserId("firefox"), true);
 });
 
 test("release metadata and prebuilt ZIP checksums match without rewriting assets", () => {
-  assert.equal(release.version, "1.9.0");
+  assert.equal(release.version, packageVersion);
   for (const file of release.files) {
     const filename = file.browser === "firefox" ? "perfectiq-firefox.zip" : "perfectiq-chromium.zip";
     const bytes = readFileSync(resolve(root, "public/downloads", filename));

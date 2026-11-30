@@ -4,11 +4,13 @@ import { Icon } from "../components/icons";
 import { Badge, Empty, Panel, ScoreRing, Segmented, Stat, Thumb } from "../components/ui";
 import { compact, full, growthDelta, money, pct, scoreTone, shortDate, timeAgo } from "../lib/format";
 import { bestTimeToPost, generateIdeas } from "../lib/generators";
+import { encodeShare, shareUrl } from "../lib/share";
 import { useStudio } from "../lib/studio";
 
 export default function Dashboard() {
   const { channel, videos, loading, error, reload, status } = useStudio();
   const [metric, setMetric] = useState<"subscribers" | "views">("subscribers");
+  const [shared, setShared] = useState(false);
 
   const growth = channel?.growth ?? [];
   const chartData = useMemo(
@@ -58,6 +60,18 @@ export default function Dashboard() {
   const recentViews = videos
     .filter((v) => Date.now() - new Date(v.publishedAt).getTime() < 30 * 864e5)
     .reduce((a, v) => a + v.views, 0);
+
+  async function shareReport(): Promise<void> {
+    if (!channel) return;
+    const code = encodeShare(channel, videos);
+    try {
+      await navigator.clipboard.writeText(shareUrl(code));
+      setShared(true);
+      window.setTimeout(() => setShared(false), 2500);
+    } catch {
+      window.location.hash = `#/share/${code}`;
+    }
+  }
 
   return (
     <div className="page">
@@ -109,9 +123,14 @@ export default function Dashboard() {
           <p className="score-note">
             Channel score from engagement, reach, metadata and consistency.
           </p>
-          <button className="btn btn-ghost btn-sm" type="button" onClick={reload} disabled={loading}>
-            <Icon name="refresh" size={14} /> {loading ? "Refreshing…" : "Refresh"}
-          </button>
+          <div className="channel-hero-actions">
+            <button className="btn btn-ghost btn-sm" type="button" onClick={reload} disabled={loading}>
+              <Icon name="refresh" size={14} /> {loading ? "Refreshing…" : "Refresh"}
+            </button>
+            <button className="btn btn-ghost btn-sm" type="button" onClick={() => void shareReport()}>
+              <Icon name="upload" size={14} /> {shared ? "Link copied" : "Share report"}
+            </button>
+          </div>
         </div>
       </section>
 

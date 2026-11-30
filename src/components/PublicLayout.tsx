@@ -6,7 +6,15 @@ export function PublicLayout({
   active,
 }: {
   children: ReactNode;
-  active: "download" | "install" | "account" | "connect" | "help" | "privacy" | "changelog";
+  active:
+    | "download"
+    | "install"
+    | "account"
+    | "connect"
+    | "help"
+    | "privacy"
+    | "changelog"
+    | "share";
 }) {
   return (
     <div className="site public-page">

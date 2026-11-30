@@ -23,6 +23,7 @@ import AccountPage from "./pages/Account";
 import HelpPage from "./pages/Help";
 import PrivacyPage from "./pages/Privacy";
 import ChangelogPage from "./pages/Changelog";
+import ShareReportPage from "./pages/ShareReport";
 import { isBrowserId, type BrowserId } from "./lib/downloads";
 
 const ROUTES = [
@@ -50,7 +51,8 @@ type RouteId =
   | "help"
   | "privacy"
   | "changelog"
-  | `install:${BrowserId}`;
+  | `install:${BrowserId}`
+  | `share:${string}`;
 
 function currentRoute(): RouteId {
   const raw = window.location.hash.replace(/^#\/?/, "").split("?")[0];
@@ -71,6 +73,7 @@ function currentRoute(): RouteId {
     const browser = raw.slice("install/".length);
     return isBrowserId(browser) ? `install:${browser}` : "install";
   }
+  if (raw.startsWith("share/")) return `share:${raw.slice("share/".length)}`;
   return (ROUTES.find((r) => r.id === raw)?.id ?? (isExtension ? "dashboard" : "home")) as RouteId;
 }
 
@@ -105,6 +108,7 @@ export default function App() {
   if (route === "help") return <HelpPage />;
   if (route === "privacy") return <PrivacyPage />;
   if (route === "changelog") return <ChangelogPage />;
+  if (route.startsWith("share:")) return <ShareReportPage code={route.slice("share:".length)} />;
 
   const page = (() => {
     switch (route) {
