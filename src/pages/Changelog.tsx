@@ -3,9 +3,18 @@ import { Icon } from "../components/icons";
 
 const RELEASES: { version: string; date: string; note?: string; items: string[] }[] = [
   {
-    version: "1.11.0",
+    version: "1.11.1",
     date: "30 November 2026",
     note: "Current release",
+    items: [
+      "Pairing codes are per device: generate one for each browser, and none of them replaces the others.",
+      "The account page shows every active code with its own device name and countdown, and no longer wipes a code when a second one is generated.",
+      "Pairing is clearly optional; the extension works with no account at all.",
+    ],
+  },
+  {
+    version: "1.11.0",
+    date: "30 November 2026",
     items: [
       "Unlimited watchlist: track as many channels as you like with no seat or plan limit.",
       "Local desktop alerts when a watched channel uploads — no server, no email service and nothing leaves your device.",

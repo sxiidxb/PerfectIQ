@@ -4878,3 +4878,25 @@ img {
   line-height: 1.65;
   color: var(--muted);
 }
+
+.pairing-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.pairing-list .pairing-code-wrap {
+  margin-top: 0;
+}
+
+.pairing-device {
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+
+.pairing-helper {
+  margin-top: 10px;
+}

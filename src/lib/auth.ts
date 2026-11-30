@@ -20,7 +20,11 @@ export interface SupabaseSession {
 export interface PairingCode {
   code: string;
   expiresAt: string;
+  /** Optional name the account holder gave this device when creating its code. */
+  deviceLabel: string | null;
 }
+
+export const PAIRING_DEVICE_LABEL_MAX = 48;
 
 export const SESSION_STORAGE_KEY = "perfectiq.supabase.session";
 export const PKCE_STORAGE_KEY = "perfectiq.supabase.pkce";
@@ -302,20 +306,25 @@ export async function signOutSupabase(config: SupabaseConfig, accessToken?: stri
 
 export async function requestPairingCode(
   config: SupabaseConfig,
-  getAccessToken: () => Promise<string | null>
+  getAccessToken: () => Promise<string | null>,
+  deviceLabel?: string
 ): Promise<PairingCode> {
   const token = await getAccessToken();
   if (!token) throw new Error("Sign in again before creating a pairing code.");
+  const label = deviceLabel?.replace(/\s+/g, " ").trim().slice(0, PAIRING_DEVICE_LABEL_MAX) || null;
   const result = await requestJson(config, "/functions/v1/perfectiq-pair", {
     method: "POST",
-    body: JSON.stringify({ action: "create" }),
+    body: JSON.stringify({ action: "create", deviceLabel: label }),
   }, token) as Partial<PairingCode>;
   const expiresAt = Date.parse(result.expiresAt ?? "");
   if (
     typeof result.code !== "string" || !PAIRING_CODE_PATTERN.test(result.code) ||
     !Number.isFinite(expiresAt) || expiresAt <= Date.now() || expiresAt > Date.now() + 15 * 60 * 1000
   ) throw new Error("The pairing service returned an invalid code.");
-  return { code: result.code, expiresAt: result.expiresAt! };
+  const returnedLabel = typeof result.deviceLabel === "string" && result.deviceLabel.trim()
+    ? result.deviceLabel.trim().slice(0, PAIRING_DEVICE_LABEL_MAX)
+    : null;
+  return { code: result.code, expiresAt: result.expiresAt!, deviceLabel: returnedLabel };
 }
 
 export async function exchangePairingCode(

@@ -4,7 +4,6 @@ import { Icon } from "../components/icons";
 import { Avatar, Badge, CopyButton, Spinner } from "../components/ui";
 import { useAuth } from "../lib/auth-context";
 import {
-  PAIRING_CODE_TTL_MS,
   displayNameFromUser,
   formatPairingCode,
   requestPairingCode,
@@ -112,13 +111,14 @@ function downloadPairingNotes(code: PairingCode, email: string): void {
   const text = [
     "PerfectIQ extension pairing",
     `Account: ${email}`,
+    `Device: ${code.deviceLabel ?? "Unnamed device"}`,
     `Pairing code: ${formatPairingCode(code.code)}`,
     `Expires: ${new Date(code.expiresAt).toISOString()}`,
     "",
     "1. Install PerfectIQ using the guide for your browser.",
     "2. Open the extension and choose Connect account.",
-    "3. Enter this code before it expires.",
-    "4. Each pairing code can be exchanged once. Generate a new code to retry.",
+    "3. Enter this code in that device before it expires.",
+    "4. The code pairs exactly one device. Generate a separate code for every other browser.",
   ].join("\n");
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   const anchor = document.createElement("a");
@@ -132,49 +132,43 @@ function downloadPairingNotes(code: PairingCode, email: string): void {
 
 function PairingPanel({ email }: { email: string }) {
   const { getAccessToken } = useAuth();
-  const [pairing, setPairing] = useState<PairingCode | null>(null);
+  const [codes, setCodes] = useState<PairingCode[]>([]);
+  const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
-  const [expired, setExpired] = useState(false);
 
   useEffect(() => {
-    if (!pairing) return;
-    const update = () => {
-      const current = Date.now();
-      setNow(current);
-      if (current >= Date.parse(pairing.expiresAt)) {
-        setPairing(null);
-        setExpired(true);
-      }
-    };
-    update();
-    const timer = setInterval(update, 1000);
+    if (codes.length === 0) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [pairing]);
+  }, [codes.length]);
 
-  const remaining = useMemo(() => {
-    if (!pairing) return 0;
-    return Math.max(0, Math.ceil((Date.parse(pairing.expiresAt) - now) / 1000));
-  }, [pairing, now]);
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
+  const live = useMemo(
+    () => codes.filter((code) => Date.parse(code.expiresAt) > now),
+    [codes, now]
+  );
+  const expiredCount = codes.length - live.length;
 
   async function generate() {
     setBusy(true);
     setError(null);
-    setExpired(false);
     try {
       if (!supabaseConfig) throw new Error("Supabase is not configured.");
-      const next = await requestPairingCode(supabaseConfig, getAccessToken);
-      setPairing(next);
+      const next = await requestPairingCode(supabaseConfig, getAccessToken, label);
+      // Codes are independent: adding one for another device keeps the rest valid.
+      setCodes((current) => [...current.filter((code) => Date.parse(code.expiresAt) > Date.now()), next]);
+      setLabel("");
       setNow(Date.now());
     } catch (cause) {
-      setPairing(null);
       setError(cause instanceof Error ? cause.message : "A pairing code could not be created.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function secondsLeft(code: PairingCode): number {
+    return Math.max(0, Math.ceil((Date.parse(code.expiresAt) - now) / 1000));
   }
 
   return (
@@ -183,30 +177,50 @@ function PairingPanel({ email }: { email: string }) {
         <div><span className="eyebrow">Extension pairing</span><h2>Connect this account</h2></div>
         <span className="badge badge-muted">10-minute code</span>
       </div>
-      <p>Generate a code here, then enter it in the installed PerfectIQ extension. The server checks your session when the code is created.</p>
-      {pairing ? (
-        <div className="pairing-code-wrap">
-          <div className="pairing-code" aria-label={`Pairing code ${formatPairingCode(pairing.code)}`}>{formatPairingCode(pairing.code)}</div>
-          <div className="pairing-meta"><span>Expires in {minutes}:{String(seconds).padStart(2, "0")}</span><span>Single use</span></div>
-          <div className="pairing-actions">
-            <CopyButton text={pairing.code} label="Copy code" />
-            <button className="btn btn-ghost btn-sm" type="button" onClick={() => downloadPairingNotes(pairing, email)}><Icon name="download" size={14} /> Download instructions</button>
-            <button className="btn btn-ghost btn-sm" type="button" onClick={() => void generate()} disabled={busy}><Icon name="refresh" size={14} /> Refresh code</button>
-          </div>
-          <p className="fine-print">Refreshing invalidates the previous code. Keep this code private.</p>
+      <p>Each device gets its own code. Generate one, enter it in that browser's installed extension, then generate another for your next device — existing codes keep working until they expire.</p>
+      <div className="auth-form">
+        <label htmlFor="pair-device-label">Device name <span className="fine-print">optional</span></label>
+        <div className="auth-form-row">
+          <input
+            id="pair-device-label"
+            type="text"
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+            placeholder="Work laptop"
+            maxLength={48}
+            disabled={busy}
+          />
+          <button className="btn btn-primary" type="button" onClick={() => void generate()} disabled={busy}>
+            {busy ? <Spinner size={15} /> : <Icon name="bolt" size={15} />}
+            {busy ? "Creating code…" : live.length > 0 ? "Code for another device" : "Generate pairing code"}
+          </button>
         </div>
-      ) : (
-        <button className="btn btn-primary btn-lg" type="button" onClick={() => void generate()} disabled={busy}>
-          {busy ? <Spinner size={16} /> : <Icon name="bolt" size={16} />}
-          {busy ? "Creating code…" : "Generate pairing code"}
-        </button>
+      </div>
+      <p className="fine-print pairing-helper">Codes are shown once and pair exactly one device. Generate a separate code for every browser you install PerfectIQ in.</p>
+      {live.length > 0 && (
+        <div className="pairing-list">
+          {live.map((code) => {
+            const seconds = secondsLeft(code);
+            return (
+              <div className="pairing-code-wrap" key={code.code}>
+                <div className="pairing-device">{code.deviceLabel || "This device"}</div>
+                <div className="pairing-code" aria-label={`Pairing code ${formatPairingCode(code.code)}`}>{formatPairingCode(code.code)}</div>
+                <div className="pairing-meta"><span>Expires in {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span><span>Single use</span></div>
+                <div className="pairing-actions">
+                  <CopyButton text={code.code} label="Copy code" />
+                  <button className="btn btn-ghost btn-sm" type="button" onClick={() => downloadPairingNotes(code, email)}><Icon name="download" size={14} /> Download instructions</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
-      {expired && <p className="form-error" role="status">The previous code expired. Generate a new one.</p>}
+      {expiredCount > 0 && <p className="form-error" role="status">{expiredCount === 1 ? "One code expired" : `${expiredCount} codes expired`} before use. Generate a fresh code for that device.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="pairing-instructions">
         <article><span>01</span><div><strong>Install PerfectIQ</strong><p>Use the guide for Brave, Chrome, Helium, Arc, Edge or Firefox.</p></div></article>
         <article><span>02</span><div><strong>Open Connect account</strong><p>Open the installed extension and enter the code before its timer reaches zero.</p></div></article>
-        <article><span>03</span><div><strong>Pair once</strong><p>A successful exchange returns the account and a device token to the extension. The code cannot be reused.</p></div></article>
+        <article><span>03</span><div><strong>One code per device</strong><p>A successful exchange returns the account and a device token to that extension. The code cannot be reused, and other device codes are unaffected.</p></div></article>
       </div>
       <a className="text-link" href="#/install">Need the browser installation guide? <Icon name="external" size={13} /></a>
     </section>

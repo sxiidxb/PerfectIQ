@@ -17,9 +17,10 @@ const CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$/;
 const DEVICE_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_BODY_BYTES = 8192;
+const MAX_DEVICE_LABEL = 48;
 
 export type PairingInput =
-  | { action: "create" }
+  | { action: "create"; deviceLabel: string | null }
   | { action: "exchange"; code: string; deviceId: string };
 
 export class PairingError extends Error {
@@ -41,7 +42,23 @@ export function normalizePairingCode(value: string): string {
 export function parsePairingInput(value: unknown): PairingInput {
   if (!value || typeof value !== "object") throw new PairingError(400, "INVALID_REQUEST", "Invalid request.");
   const body = value as Record<string, unknown>;
-  if (body.action === "create") return { action: "create" };
+  if (body.action === "create") {
+    let deviceLabel: string | null = null;
+    if (body.deviceLabel !== undefined && body.deviceLabel !== null) {
+      if (typeof body.deviceLabel !== "string") {
+        throw new PairingError(400, "INVALID_DEVICE_LABEL", "Device name must be text.");
+      }
+      const trimmed = body.deviceLabel.trim();
+      if (trimmed.length > MAX_DEVICE_LABEL) {
+        throw new PairingError(400, "INVALID_DEVICE_LABEL", `Device name must be ${MAX_DEVICE_LABEL} characters or fewer.`);
+      }
+      if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
+        throw new PairingError(400, "INVALID_DEVICE_LABEL", "Device name contains invalid characters.");
+      }
+      deviceLabel = trimmed || null;
+    }
+    return { action: "create", deviceLabel };
+  }
   if (body.action !== "exchange") throw new PairingError(400, "INVALID_ACTION", "Action must be create or exchange.");
   if (typeof body.code !== "string" || typeof body.deviceId !== "string") {
     throw new PairingError(400, "INVALID_REQUEST", "A pairing code and device ID are required.");
@@ -149,6 +166,12 @@ async function rpc(baseUrl: string, serviceKey: string, name: string, body: Reco
     if (message === "PAIRING_CODE_INVALID") {
       throw new PairingError(400, "PAIRING_CODE_INVALID", "This pairing code is invalid, expired or already used.");
     }
+    if (message === "PAIRING_CODE_LIMIT") {
+      throw new PairingError(429, "PAIRING_CODE_LIMIT", "Five device codes are already pending. Pair a device or wait for one to expire.");
+    }
+    if (message === "PAIRING_DEVICE_LIMIT") {
+      throw new PairingError(409, "PAIRING_DEVICE_LIMIT", "This account already has 20 paired devices. Disconnect one before adding another.");
+    }
     console.error(`Pairing RPC ${name} failed with status ${response.status}.`);
     throw new PairingError(500, "PAIRING_SERVICE_ERROR", "The pairing service could not complete the request.");
   }
@@ -175,8 +198,9 @@ export async function handlePairingRequest(request: Request): Promise<Response> 
         p_user_id: user.id,
         p_code_hash: await sha256(code),
         p_expires_at: expiresAt,
+        p_device_label: input.deviceLabel,
       });
-      return json({ code, expiresAt });
+      return json({ code, expiresAt, deviceLabel: input.deviceLabel });
     }
 
     const deviceToken = randomBase64Url();

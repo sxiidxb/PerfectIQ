@@ -97,6 +97,7 @@ export default function Home({ onOpen }: { onOpen: () => void }) {
           <a href="#features" onClick={(event) => { event.preventDefault(); scrollToSection("features"); }}>Features</a>
           <a href="#how" onClick={(event) => { event.preventDefault(); scrollToSection("how"); }}>How it works</a>
           <a href="#pricing" onClick={(event) => { event.preventDefault(); scrollToSection("pricing"); }}>Pricing</a>
+          <a href="#/dashboard">Studio</a>
           <a href="#/install">Install</a>
           <a href="#/account">Account</a>
         </nav>
@@ -284,14 +285,14 @@ export default function Home({ onOpen }: { onOpen: () => void }) {
 
       <section className="auth-band" aria-labelledby="auth-heading">
         <div>
-          <span className="eyebrow">Install, sign in, connect</span>
-          <h2 id="auth-heading">Your account unlocks the extension.</h2>
-          <p>Download and install first. Then sign in with an email magic link and enter a one-time pairing code in PerfectIQ. Each code expires after ten minutes.</p>
+          <span className="eyebrow">Install first, account optional</span>
+          <h2 id="auth-heading">Pairing is per device, and never required.</h2>
+          <p>Download and install first. If this deployment enables accounts, sign in with an email magic link and generate one pairing code per device. Each code expires after ten minutes, pairs a single device, and does not replace the codes for your other devices.</p>
         </div>
         <div className="auth-band-actions">
           <a className="btn btn-primary" href="#/install">Choose your browser</a>
           <a className="btn btn-ghost" href="#/account">Account and pairing</a>
-          <small>Sign-in becomes available after the website's Supabase project and pairing function are configured and deployed. The account page shows that setup state until then.</small>
+          <small>Pairing only appears after the website's Supabase project and pairing function are configured and deployed. The panels, watchlist and alerts work without an account either way.</small>
         </div>
       </section>
 

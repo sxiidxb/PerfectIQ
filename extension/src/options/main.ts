@@ -223,7 +223,7 @@ chrome.storage.local.get(["piq:account"], (items) => {
       markStep("pair", "optional · not configured", "muted");
       showPair("Account pairing is not configured in this build yet.", "muted");
     } else {
-      showPair("Generate a one-time code on the PerfectIQ website, then enter it here.", "muted");
+      showPair("Generate a code on the PerfectIQ website for this device, then enter it here. Every device has its own code.", "muted");
     }
   }
 });
