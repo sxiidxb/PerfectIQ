@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PerfectIQ settings</title>
+  </head>
+  <body class="options-body">
+    <main class="options">
+      <div class="options-brand">
+        <span class="piq-mark" aria-hidden="true">IQ</span>
+        <h1>Perfect<span class="piq-iq">IQ</span> settings</h1>
+      </div>
+
+      <section class="options-card">
+        <h2>Your channel</h2>
+        <p class="options-help">
+          PerfectIQ opens this channel first and uses it as the <strong>You</strong> side of every
+          competitor comparison. Paste your @handle, channel URL or channel ID.
+        </p>
+        <label class="options-label" for="mychannel">Your channel</label>
+        <input id="mychannel" type="text" autocomplete="off" spellcheck="false" placeholder="@yourhandle" />
+        <div class="options-actions">
+          <button id="chsave" class="options-btn primary" type="button">Save channel</button>
+          <button id="chclear" class="options-btn" type="button">Remove</button>
+        </div>
+        <p id="chstatus" class="options-status" role="status"></p>
+      </section>
+
+      <section class="options-card">
+        <h2>YouTube Data API key</h2>
+        <p class="options-help">
+          PerfectIQ reads public YouTube data directly from Google. The key is stored only in this
+          browser's extension storage and never leaves your machine.
+        </p>
+        <label class="options-label" for="key">API key</label>
+        <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" />
+        <div class="options-actions">
+          <button id="save" class="options-btn primary" type="button">Save key</button>
+          <button id="clear" class="options-btn" type="button">Remove</button>
+          <a class="options-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">
+            Get a free key ↗
+          </a>
+        </div>
+        <p id="status" class="options-status" role="status"></p>
+      </section>
+
+      <section class="options-card">
+        <h2>Google AI key — optional</h2>
+        <p class="options-help">
+          Optional. AI Coach, Studio suggestions and thumbnails already work without any key. A
+          free Google AI Studio key can improve the writing when its free quota allows. The key is
+          stored in this browser only; thumbnails always use the free keyless engine.
+        </p>
+        <label class="options-label" for="gkey">Google AI key</label>
+        <input id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" />
+        <div class="options-actions">
+          <button id="gsave" class="options-btn primary" type="button">Save key</button>
+          <button id="gclear" class="options-btn" type="button">Remove</button>
+          <a class="options-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">
+            Open Google AI Studio ↗
+          </a>
+        </div>
+        <p id="gstatus" class="options-status" role="status"></p>
+        <p class="options-note">
+          PerfectIQ has no paid tier, credits or paywall. Gemini text is optional and subject to
+          Google's free quota; the built-in generators remain available without a key.
+        </p>
+      </section>
+
+      <section class="options-card">
+        <h2>YouTube ad blocker</h2>
+        <p class="options-help">
+          Blocks common YouTube ad hosts and ad requests and hides ad placements. It works without
+          accounts, warnings or interruption screens.
+        </p>
+        <label class="options-toggle">
+          <input id="adblock" type="checkbox" checked />
+          <span>Enable YouTube ad blocking</span>
+        </label>
+        <p id="adstatus" class="options-status" role="status"></p>
+      </section>
+
+      <section class="options-card">
+        <h2>PerfectIQ account</h2>
+        <p class="options-help">
+          Sign in on the PerfectIQ website with an email magic link, generate a one-time pairing
+          code, then enter it here. Each code expires after ten minutes and works once.
+        </p>
+        <label class="options-label" for="paircode">Pairing code</label>
+        <input id="paircode" type="text" autocomplete="one-time-code" spellcheck="false" placeholder="ABCDE FGHJK" maxlength="11" />
+        <div class="options-actions">
+          <button id="pairconnect" class="options-btn primary" type="button">Connect account</button>
+          <button id="pairdisconnect" class="options-btn" type="button" hidden>Disconnect</button>
+        </div>
+        <p id="pairstatus" class="options-status" role="status"></p>
+      </section>
+
+      <section class="options-card">
+        <h2>Without a key</h2>
+        <p class="options-help">
+          PerfectIQ still runs in <strong>Demo mode</strong> with generated sample data so you can
+          explore every screen. Live channels, keywords and trends need the key above.
+        </p>
+      </section>
+
+      <section class="options-card">
+        <h2>Setup steps</h2>
+        <ol class="options-list">
+          <li>Open Google Cloud Console and create (or pick) a project.</li>
+          <li>Enable the <strong>YouTube Data API v3</strong> for channel data.</li>
+          <li>Create an API key under Credentials and paste it above.</li>
+          <li>Optional: add a free Google AI Studio key for Gemini-written suggestions.</li>
+        </ol>
+      </section>
+    </main>
+    <script type="module" src="./src/options/main.ts"></script>
+  </body>
+</html>

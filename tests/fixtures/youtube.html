@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PerfectIQ DOM fixture</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0f0f0f; color: #f1f1f1; font: 14px Arial, sans-serif; }
+    header { "height": 64px; padding: 18px 24px; background: #212121; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; padding: 24px; }
+    #primary { min-"height": 640px; padding: 24px; background: #181818; border-radius: 12px; }
+    #secondary-inner { display: flex; flex-direction: column; gap: 12px; }
+    .up-next { padding: 18px; background: #212121; border-radius: 12px; }
+    #page-header { padding: 20px 24px; background: #212121; }
+    #page-header h1 { margin: 0 0 12px; }
+    #buttons { display: flex; align-items: center; gap: 12px; }
+    #page-tabs { padding: 12px 24px; background: #181818; }
+    #perfectiq-watch-panel, #perfectiq-channel-stats { min-"width": 0; }
+    @media (max-"width": 800px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header><div id="masthead"><span>PerfectIQ extension test fixture</span><div id="end"></div></div></header>
+  <div id="page-header">
+    <h1>Creator Lab</h1>
+    <div id="buttons"><span>Subscribe</span></div>
+  </div>
+  <div id="page-tabs">Home Videos About</div>
+  <ytd-watch-flexy>
+    <main id="primary-layout">
+      <div id="primary">Video player and metadata</div>
+      <div id="secondary"><div id="secondary-inner"><div class="up-next">Up next</div></div></div>
+    </main>
+  </ytd-watch-flexy>
+  <section id="fixture-feed" hidden aria-label="Fixture video feed">
+    <ytd-video-renderer>
+      <a id="thumbnail" href="/watch?v=abcdefghijk"><ytd-thumbnail><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" /></ytd-thumbnail></a>
+      <a id="video-title" href="/watch?v=abcdefghijk" title="Alpha workflow for faster editing">Alpha workflow for faster editing</a>
+      <div id="channel-name"><a href="/@creatorlab">Creator Lab</a></div>
+      <div id="metadata-line">10K views · 2 days ago</div>
+      <span class="ytd-thumbnail-overlay-time-status">12:24</span>
+    </ytd-video-renderer>
+    <ytd-video-renderer>
+      <a id="thumbnail" href="/watch?v=bcdefghijkl"><ytd-thumbnail><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" /></ytd-thumbnail></a>
+      <a id="video-title" href="/watch?v=bcdefghijkl" title="Beta upload checklist">Beta upload checklist</a>
+      <div id="channel-name"><a href="/@creatorlab">Creator Lab</a></div>
+      <div id="metadata-line">20K views · 4 days ago</div>
+      <span class="ytd-thumbnail-overlay-time-status">8:10</span>
+    </ytd-video-renderer>
+    <ytd-video-renderer>
+      <a id="thumbnail" href="/shorts/cdefghijklm"><ytd-thumbnail><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" /></ytd-thumbnail></a>
+      <a id="video-title" href="/shorts/cdefghijklm" title="Gamma Shorts hook">Gamma Shorts hook</a>
+      <div id="channel-name"><a href="/@creatorlab">Creator Lab</a></div>
+      <div id="metadata-line">30K views · 1 day ago</div>
+      <span class="ytd-thumbnail-overlay-time-status">0:45</span>
+    </ytd-video-renderer>
+    <ytd-video-renderer>
+      <a id="thumbnail" href="/watch?v=defghijklmn"><ytd-thumbnail><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" /></ytd-thumbnail></a>
+      <a id="video-title" href="/watch?v=defghijklmn" title="Delta analytics guide">Delta analytics guide</a>
+      <div id="channel-name"><a href="/@creatorlab">Creator Lab</a></div>
+      <div id="metadata-line">40K views · 6 days ago</div>
+      <span class="ytd-thumbnail-overlay-time-status">15:02</span>
+    </ytd-video-renderer>
+  </section>
+  <script>
+    const now = Date.now();
+    const day = 86400000;
+    const publishedAt = new Date(now - 10 * day).toISOString();
+    const video = {
+      id: "fixture-video", channelId: "UCfixturechannel1234567890", channelTitle: "Creator Lab",
+      title: "YouTube Growth in 2026: 7 Proven Strategies for Beginners",
+      description: "YouTube growth starts with a clear promise. This guide covers positioning, packaging, analytics and a practical publishing checklist.\n\n00:00 Intro\n01:20 Setup\n\nWatch next: https://youtube.com/ #YouTubeGrowth #CreatorTips",
+      thumbnail: "", publishedAt, duration: "12:24", isShort: false, views: 12000, likes: 360,
+      comments: 60, engagementRate: 3.5, viewsPerHour: 50, score: 78, estRevenue: 15.84,
+      tags: ["youtube growth", "creator tips", "channel growth", "analytics"], source: "live"
+    };
+    const channel = {
+      id: video.channelId, title: "Creator Lab", handle: "@creatorlab", description: "Original creator education.",
+      thumbnail: "", subscribers: 125000, views: 8400000, videos: 140, avgViews: 60000,
+      engagementRate: 3.1, uploadsPerWeek: 1.5, score: 74, estimatedMonthlyRevenue: 420,
+      growth: [], recentMedianViews: 10000, recentSampleSize: 20, source: "live"
+    };
+    const videos = Array.from({ length: 20 }, (_, index) => ({
+      ...video, id: `fixture-${index}`, title: `Creator workflow ${index + 1}`,
+      views: index === 0 ? 12000 : 8000 + index * 200,
+      publishedAt: new Date(now - (index + 2) * 3 * day).toISOString()
+    }));
+    const similar = ["Studio Notes", "Growth Daily", "Frame by Frame"].map((title, index) => ({
+      ...channel, id: `UCsimilar${index}`, title, handle: `@${title.toLowerCase().replaceAll(" ", "")}`,
+      subscribers: 80000 + index * 30000
+    }));
+    const watchData = {
+      video, channel, videos,
+      history: [
+        { at: now - 9 * day, views: 2500, likes: 80, comments: 8, thumbnail: "", title: video.title },
+        { at: now - 7 * day, views: 6100, likes: 190, comments: 20, thumbnail: "", title: video.title },
+        { at: now - 5 * day, views: 9000, likes: 280, comments: 42, thumbnail: "", title: `${video.title} | Updated` },
+        { at: now - day, views: 11500, likes: 350, comments: 55, thumbnail: "", title: video.title }
+      ],
+      changes: [{ at: now - 5 * day, kind: "title", before: video.title, after: `${video.title} | Updated`, viewsBefore: 6100, viewsAfter: 9000 }],
+      baseline: { medianViews: 10000, sampleSize: 20, percentile: 75 }
+    };
+    const channelData = {
+      channel, videos, similar,
+      metrics: {
+        views7d: null, views7dDelta: null, subsDelta: null, avgVideoLengthSeconds: 744,
+        uploadsPerWeek: 2.3, uploads7d: 2, medianViews: 10000, engagementRate: 3.5,
+        hasHistory: false, history: [
+          { date: new Date(now - 6 * 3600000).toISOString(), subscribers: 124950, views: 8395000 },
+          { date: new Date(now).toISOString(), subscribers: 125000, views: 8400000 }
+        ]
+      }
+    };
+    const shortVideo = {
+      ...video,
+      title: "One editing habit that changed my workflow",
+      duration: "0:45",
+      isShort: true,
+      views: 250000,
+      likes: 18000,
+      comments: 420,
+      engagementRate: 7.37,
+      viewsPerHour: 5200,
+      publishedAt: new Date(now - 48 * 3600000).toISOString()
+    };
+    const shortCohort = [120000, 180000, 220000, 300000].map((views, index) => ({
+      ...shortVideo,
+      id: `shortcohort${index}`,
+      title: `Comparable Short ${index + 1}`,
+      views,
+      likes: Math.round(views * 0.07),
+      comments: Math.round(views * 0.002)
+    }));
+    const shortData = {
+      ...watchData,
+      video: shortVideo,
+      cohort: shortCohort,
+      history: [
+        { at: now - 36 * 3600000, views: 160000, likes: 11000, comments: 260, thumbnail: "", title: shortVideo.title },
+        { at: now - 12 * 3600000, views: 220000, likes: 15000, comments: 350, thumbnail: "", title: shortVideo.title }
+      ],
+      baseline: { medianViews: 200000, sampleSize: 4, percentile: 50 }
+    };
+    const transcriptBundle = {
+      segments: [
+        { start: 0, duration: 4, text: "Start with one clear promise for the video." },
+        { start: 4, duration: 5, text: "A strong title helps the right viewers understand that promise." },
+        { start: 9, duration: 6, text: "Measure public views and engagement after publishing." }
+      ],
+      text: "Start with one clear promise for the video. A strong title helps the right viewers understand that promise. Measure public views and engagement after publishing.",
+      srt: "1\n00:00:00,000 --> 00:00:04,000\nStart with one clear promise for the video.\n\n2\n00:00:04,000 --> 00:00:09,000\nA strong title helps the right viewers understand that promise.\n\n3\n00:00:09,000 --> 00:00:15,000\nMeasure public views and engagement after publishing.\n",
+      vtt: "WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nStart with one clear promise for the video.\n\n00:00:04.000 --> 00:00:09.000\nA strong title helps the right viewers understand that promise.\n\n00:00:09.000 --> 00:00:15.000\nMeasure public views and engagement after publishing.\n",
+      summary: ["Start with one clear promise for the video.", "Measure public views and engagement after publishing."],
+      insights: [
+        { id: "opening", title: "Clear opening promise", detail: "The transcript opens with a direct content promise.", tone: "pass" },
+        { id: "measurement", title: "Public measurement", detail: "The transcript names views and engagement as measurable signals.", tone: "info" }
+      ],
+      faqs: [{ question: "What should a video start with?", answer: "One clear promise for the video." }],
+      keywords: ["promise", "title", "views", "engagement"],
+      language: "en",
+      generatedLocally: true
+    };
+    const runtime = {
+      lastError: null,
+      getManifest: () => ({ version: "test" }),
+      openOptionsPage: () => {},
+      onMessage: {
+        addListener: (listener) => {
+          window.__piqDispatch = (message) => new Promise((resolve) => listener(message, {}, resolve));
+        }
+      },
+      sendMessage: (message, callback) => {
+        if (message.type !== "piq:api") return callback?.({ data: true });
+        let data;
+        if (message.method === "videoPanel") data = location.pathname.startsWith("/shorts/") ? shortData : watchData;
+        else if (message.method === "channelPanel") data = channelData;
+        else if (message.method === "coach") data = {
+          summary: "The packaging is clear; tighten the opening and measure the launch.",
+          source: "local",
+          actions: [
+            { id: "opening", title: "Tighten the opening promise", detail: "Lead with the result the viewer gets.", evidence: "3.50% public engagement", priority: "high", kind: "engagement" },
+            { id: "chapters", title: "Add useful chapters", detail: "Break the video into named sections.", evidence: "12:24 runtime", priority: "medium", kind: "description" },
+            { id: "packaging", title: "Review title and thumbnail", detail: "Make the promise specific and readable.", evidence: "1.2× public Outlier", priority: "medium", kind: "title" },
+            { id: "measure", title: "Measure the first seven days", detail: "Compare public views with the channel baseline.", evidence: "10K median baseline", priority: "low", kind: "measurement" }
+          ]
+        };
+        else if (message.method === "transcript") data = transcriptBundle;
+        else if (message.method === "compare") data = { channels: [channel, similar[0]] };
+        else data = {};
+        setTimeout(() => callback?.({ data }), 10);
+      }
+    };
+    Object.defineProperty(window, "chrome", { value: { runtime }, configurable: true });
+  </script>
+  <script>
+    window.ytInitialPlayerResponse = {
+      "videoDetails": { "videoId": "fixture-video", "title": "YouTube Growth in 2026: 7 Proven Strategies for Beginners", "author": "Creator Lab", "lengthSeconds": "744" },
+      "captions": {
+        "playerCaptionsTracklistRenderer": {
+          "captionTracks": [{
+            "baseUrl": "https://www.youtube.com/api/timedtext?v=fixture-video&lang=en",
+            "name": { "simpleText": "English" },
+            "languageCode": "en",
+            "kind": "asr",
+            "isTranslatable": true
+          }]
+        }
+      },
+      "streamingData": {
+        "formats": [{
+          "itag": 18, "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?itag=18&mime=video%2Fmp4",
+          "mimeType": "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", "width": 640, "height": 360, "qualityLabel": "360p", "audioQuality": "AUDIO_QUALITY_LOW"
+        }],
+        "adaptiveFormats": [
+          {
+            "itag": 140, "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?itag=140&mime=audio%2Fmp4",
+            "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 129000, "audioQuality": "AUDIO_QUALITY_MEDIUM"
+          },
+          {
+            "itag": 137, "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?itag=137&mime=video%2Fmp4",
+            "mimeType": "video/mp4; codecs=\"avc1.640028\"", "width": 1920, "height": 1080, "bitrate": 4500000, "qualityLabel": "1080p"
+          }
+        ]
+      }
+    };
+  </script>
+  <script src="/content.js"></script>
+</body>
+</html>
