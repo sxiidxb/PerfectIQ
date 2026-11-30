@@ -841,6 +841,7 @@ export default function Popup() {
         <section className="piq-menu-section" aria-labelledby="piq-research-title">
           <h2 id="piq-research-title">Research</h2>
           <div className="piq-menu-panel">
+            <MenuButton icon="views" label="Watchlist" detail="Unlimited channels · local alerts" onClick={() => void openPanel("watchlist")} disabled={Boolean(routeBusy)} />
             <MenuButton icon="competitors" label="Competitors" detail="Compare channels side by side" onClick={() => void openPanel("competitors")} disabled={Boolean(routeBusy)} />
             <MenuButton icon="views" label="Most viewed" detail="Rank uploads by public views" onClick={() => void openPanel("videos")} disabled={Boolean(routeBusy)} />
             <MenuButton icon="audit" label="Channel audit" detail="Find public-data growth gaps" onClick={() => void openPanel("dashboard")} disabled={Boolean(routeBusy)} />

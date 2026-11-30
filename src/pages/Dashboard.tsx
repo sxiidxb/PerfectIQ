@@ -6,11 +6,13 @@ import { compact, full, growthDelta, money, pct, scoreTone, shortDate, timeAgo }
 import { bestTimeToPost, generateIdeas } from "../lib/generators";
 import { encodeShare, shareUrl } from "../lib/share";
 import { useStudio } from "../lib/studio";
+import { addToWatchlist, watchlistAvailable } from "../lib/watchlist";
 
 export default function Dashboard() {
   const { channel, videos, loading, error, reload, status } = useStudio();
   const [metric, setMetric] = useState<"subscribers" | "views">("subscribers");
   const [shared, setShared] = useState(false);
+  const [watchState, setWatchState] = useState<"idle" | "busy" | "watching" | "error">("idle");
 
   const growth = channel?.growth ?? [];
   const chartData = useMemo(
@@ -60,6 +62,17 @@ export default function Dashboard() {
   const recentViews = videos
     .filter((v) => Date.now() - new Date(v.publishedAt).getTime() < 30 * 864e5)
     .reduce((a, v) => a + v.views, 0);
+
+  async function watchChannel(): Promise<void> {
+    if (!channel || watchState === "busy") return;
+    setWatchState("busy");
+    try {
+      await addToWatchlist(channel.handle || channel.id);
+      setWatchState("watching");
+    } catch {
+      setWatchState("error");
+    }
+  }
 
   async function shareReport(): Promise<void> {
     if (!channel) return;
@@ -130,6 +143,12 @@ export default function Dashboard() {
             <button className="btn btn-ghost btn-sm" type="button" onClick={() => void shareReport()}>
               <Icon name="upload" size={14} /> {shared ? "Link copied" : "Share report"}
             </button>
+            {watchlistAvailable && (
+              <button className="btn btn-ghost btn-sm" type="button" onClick={() => void watchChannel()} disabled={watchState === "busy"}>
+                <Icon name="eye" size={14} />
+                {watchState === "watching" ? "Watching · local alerts on" : watchState === "error" ? "Could not add" : watchState === "busy" ? "Adding…" : "Watch channel"}
+              </button>
+            )}
           </div>
         </div>
       </section>

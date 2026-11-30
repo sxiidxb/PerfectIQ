@@ -3,9 +3,20 @@ import { Icon } from "../components/icons";
 
 const RELEASES: { version: string; date: string; note?: string; items: string[] }[] = [
   {
-    version: "1.10.0",
+    version: "1.11.0",
     date: "30 November 2026",
     note: "Current release",
+    items: [
+      "Unlimited watchlist: track as many channels as you like with no seat or plan limit.",
+      "Local desktop alerts when a watched channel uploads — no server, no email service and nothing leaves your device.",
+      "Hourly background checks keep a private subscriber and view history per watched channel, with a sparkline on each card.",
+      "Watch any channel straight from its dashboard, and open the watchlist from the popup.",
+      "Watchlist entries and history can be removed at any time; removal deletes the stored record.",
+    ],
+  },
+  {
+    version: "1.10.0",
+    date: "30 November 2026",
     items: [
       "Diagnose button in the popup: checks every DOM anchor the panels depend on and copies a report for bug reports.",
       "Update awareness: the extension compares itself with the published release manifest and links to the new ZIP from the panel footer and settings.",

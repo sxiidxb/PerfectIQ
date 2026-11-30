@@ -7,6 +7,7 @@ import { isExtension } from "./lib/api";
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
 import Videos from "./pages/Videos";
+import Watchlist from "./pages/Watchlist";
 import Thumbnails from "./pages/Thumbnails";
 import Dna from "./pages/Dna";
 import Fit from "./pages/Fit";
@@ -29,6 +30,7 @@ import { isBrowserId, type BrowserId } from "./lib/downloads";
 const ROUTES = [
   { id: "dashboard", label: "Dashboard", icon: "dashboard" },
   { id: "videos", label: "Videos", icon: "video" },
+  { id: "watchlist", label: "Watchlist", icon: "eye" },
   { id: "coach", label: "AI Coach", icon: "spark" },
   { id: "shorts", label: "Shorts scorecard", icon: "video" },
   { id: "thumbnails", label: "AI thumbnails", icon: "image" },
@@ -114,6 +116,8 @@ export default function App() {
     switch (route) {
       case "videos":
         return <Videos />;
+      case "watchlist":
+        return <Watchlist />;
       case "coach":
         return <Coach />;
       case "shorts":

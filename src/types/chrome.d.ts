@@ -142,4 +142,28 @@ declare namespace chrome {
     function contains(permissions: Permissions, callback: (result: boolean) => void): void;
     function request(permissions: Permissions, callback: (result: boolean) => void): void;
   }
+
+  namespace alarms {
+    interface Alarm {
+      name: string;
+      scheduledTime?: number;
+      periodInMinutes?: number;
+    }
+    function create(name: string, info: { delayInMinutes?: number; periodInMinutes?: number }): void;
+    const onAlarm: { addListener(listener: (alarm: Alarm) => void): void };
+  }
+
+  namespace notifications {
+    interface NotificationOptions {
+      type: "basic" | "image" | "list" | "progress";
+      iconUrl: string;
+      title: string;
+      message: string;
+      contextMessage?: string;
+      priority?: number;
+    }
+    function create(id: string, options: NotificationOptions, callback?: (id: string) => void): void;
+    function clear(id: string, callback?: (wasCleared: boolean) => void): void;
+    const onClicked: { addListener(listener: (id: string) => void): void };
+  }
 }

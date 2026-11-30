@@ -51,6 +51,8 @@ import {
 import type { SuggestInput } from "../../shared/coach";
 import { estMonthlyRevenue, secondsFromLabel } from "../../shared/estimate";
 import { buildVideoBaseline, median } from "../../shared/insights";
+import { checkWatchEntry, createWatchEntry, summarizeWatchlist } from "../../shared/watchlist";
+import type { WatchEntry } from "../../shared/watchlist";
 
 const DEFAULT_CHANNEL = "@YouTubeCreators";
 const VIDEO_SNAPSHOT_KEY = (id: string) => `piq:v:${id}`;
@@ -69,8 +71,78 @@ let badgeTimer: ReturnType<typeof setTimeout> | undefined;
  * and panels re-request the same channel and video lists constantly, so five
  * minutes of reuse keeps a free key viable for normal browsing.
  */
+const WATCH_KEY = "piq:watchlist";
+const WATCH_ALARM = "piq:watchlist-check";
 const READ_CACHE_TTL = 5 * 60_000;
 const readCache = new Map<string, { at: number; value: unknown }>();
+
+async function readWatchlist(): Promise<WatchEntry[]> {
+  const saved = await storeGet<WatchEntry[]>(WATCH_KEY);
+  return Array.isArray(saved) ? saved : [];
+}
+
+async function writeWatchlist(entries: WatchEntry[]): Promise<void> {
+  await storeSet(WATCH_KEY, entries);
+}
+
+function notifyWatch(channel: string, videoId: string, title: string, message: string): void {
+  try {
+    chrome.notifications?.create(`piq:watch:${channel}:${videoId}`, {
+      type: "basic",
+      iconUrl: "icons/icon128.png",
+      title,
+      message,
+      contextMessage: "PerfectIQ watchlist · local alert",
+      priority: 1,
+    });
+  } catch {
+    // Notifications are best effort; the watchlist still records the upload.
+  }
+}
+
+function ensureWatchAlarm(): void {
+  try {
+    chrome.alarms?.create(WATCH_ALARM, { periodInMinutes: 60, delayInMinutes: 5 });
+  } catch {
+    // Alarms are unavailable outside the extension runtime.
+  }
+}
+
+async function checkWatchlist(force = false): Promise<{ entries: WatchEntry[]; summary: ReturnType<typeof summarizeWatchlist>; checked: number }> {
+  const entries = await readWatchlist();
+  const key = await keyFor("youtubeApiKey");
+  if (!entries.length || !key) {
+    return { entries, summary: summarizeWatchlist(entries), checked: 0 };
+  }
+
+  const now = Date.now();
+  let notified = 0;
+  const updated: WatchEntry[] = [];
+
+  for (const entry of entries) {
+    const due = force || !entry.lastCheckedAt || now - entry.lastCheckedAt > 20 * 60_000;
+    if (!due) {
+      updated.push(entry);
+      continue;
+    }
+    try {
+      const channel = await client(key).fetchChannel(entry.id);
+      const videos = await client(key).fetchChannelVideos(entry.id, 15);
+      const result = checkWatchEntry(entry, channel, videos, now);
+      updated.push(result.entry);
+      for (const video of result.newVideos.slice(0, 3)) {
+        if (notified >= 4) break;
+        notified++;
+        notifyWatch(entry.id, video.id, `New from ${entry.title}`, video.title || "New upload");
+      }
+    } catch {
+      updated.push(entry);
+    }
+  }
+
+  await writeWatchlist(updated);
+  return { entries: updated, summary: summarizeWatchlist(updated), checked: updated.length };
+}
 
 async function cachedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
   const hit = readCache.get(key);
@@ -750,6 +822,45 @@ async function handle(message: any): Promise<unknown> {
       }
     }
 
+    case "watch:list": {
+      const entries = await readWatchlist();
+      return { entries, summary: summarizeWatchlist(entries) };
+    }
+
+    case "watch:add": {
+      const query = String(message.q ?? "").trim();
+      if (!query) throw new Error("Enter a channel handle, URL or ID to watch.");
+      if (!key) throw new Error("Add your YouTube API key in settings to watch real channels.");
+      const list = await readWatchlist();
+      const exists = list.find((entry) => entry.id === query || entry.handle === query);
+      if (exists) return { entries: list, added: false, summary: summarizeWatchlist(list) };
+      const channel = await resolveChannel(query, key);
+      const videos = await resolveVideos(channel.id, key, 15);
+      if (list.some((entry) => entry.id === channel.id)) {
+        return { entries: list, added: false, summary: summarizeWatchlist(list) };
+      }
+      if (list.length >= 500) throw new Error("The watchlist already holds 500 channels on this device.");
+      const next = [...list, createWatchEntry(channel, videos)];
+      await writeWatchlist(next);
+      return { entries: next, added: true, summary: summarizeWatchlist(next) };
+    }
+
+    case "watch:remove": {
+      const id = String(message.id ?? "").trim();
+      const next = (await readWatchlist()).filter((entry) => entry.id !== id);
+      await writeWatchlist(next);
+      return { entries: next, summary: summarizeWatchlist(next) };
+    }
+
+    case "watch:check":
+      return checkWatchlist(Boolean(message.force));
+
+    case "watch:seen": {
+      const next = (await readWatchlist()).map((entry) => ({ ...entry, newCount: 0 }));
+      await writeWatchlist(next);
+      return { entries: next, summary: summarizeWatchlist(next) };
+    }
+
     case "open-options":
       chrome.runtime.openOptionsPage();
       return { opened: true };
@@ -828,11 +939,41 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 chrome.runtime.onInstalled.addListener(() => {
   void ensureDownloadMenus().catch(showDownloadError);
   void syncAdBlockRules().catch(showDownloadError);
+  ensureWatchAlarm();
+  void checkWatchlist().catch(() => undefined);
 });
 
 chrome.runtime.onStartup.addListener(() => {
   void syncAdBlockRules().catch(() => undefined);
+  ensureWatchAlarm();
+  void checkWatchlist().catch(() => undefined);
 });
+
+// Local watchlist alerts: an hourly alarm, no server and no email service.
+ensureWatchAlarm();
+try {
+  chrome.alarms?.onAlarm.addListener((alarm) => {
+    if (alarm.name === WATCH_ALARM) void checkWatchlist().catch(() => undefined);
+  });
+} catch {
+  // Alarms are unavailable outside the extension runtime.
+}
+
+try {
+  chrome.notifications?.onClicked.addListener((id) => {
+    const match = /^piq:watch:([^:]+):([^:]+)$/.exec(id);
+    if (!match) return;
+    const videoId = match[2]!;
+    chrome.tabs.create({ url: `https://www.youtube.com/watch?v=${videoId}` });
+    try {
+      chrome.notifications.clear(id);
+    } catch {
+      // Clearing is cosmetic.
+    }
+  });
+} catch {
+  // Notifications are optional.
+}
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && changes["piq:adBlockEnabled"]) {

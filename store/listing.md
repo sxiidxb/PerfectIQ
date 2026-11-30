@@ -35,6 +35,7 @@ ON YOUTUBE
 • Feed badges that rank videos by views per hour
 • Video filters, transcript and summary, and video/audio download for the media the page already loaded
 • Shorts scorecard docked beside the player
+• Unlimited watchlist with local desktop alerts when a competitor uploads
 
 IN YOUTUBE STUDIO
 • SEO scorecard while you edit a title, description and tags
@@ -70,6 +71,8 @@ PerfectIQ is independent and not affiliated with YouTube or Google.
 | `contextMenus` | Adds Download video / Download audio entries to the YouTube right-click menu. |
 | `downloads` | Starts a media download only after the user selects a quality. |
 | `declarativeNetRequest` | Applies optional YouTube ad-block rules that the user can disable in settings. |
+| `alarms` | Runs the hourly local check for channels on the user's watchlist. Nothing is scheduled on a server. |
+| `notifications` | Shows a desktop alert when a watched channel uploads. |
 | `host: youtube.com` | Injects the statistics cards, scorecards and Studio helpers onto YouTube and Studio pages. |
 | `host: googleapis.com` | Calls the YouTube Data API (and Gemini only when the user adds a key) directly from the browser. |
 | `host: googlevideo.com` | Verifies that a media stream belongs to a YouTube media host before offering a download. |

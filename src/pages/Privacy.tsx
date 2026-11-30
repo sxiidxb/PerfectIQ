@@ -23,6 +23,14 @@ const PERMISSIONS: { name: string; why: string }[] = [
     why: "Applies the optional YouTube ad-block rules you can switch off in settings.",
   },
   {
+    name: "alarms",
+    why: "Runs the hourly local check for channels on your watchlist. No server schedules it.",
+  },
+  {
+    name: "notifications",
+    why: "Shows a desktop alert when a watched channel uploads. You can turn alerts off by removing the channel.",
+  },
+  {
     name: "youtube.com host access",
     why: "Draws the PerfectIQ cards and scorecards on YouTube and reads the public video data already on the page.",
   },

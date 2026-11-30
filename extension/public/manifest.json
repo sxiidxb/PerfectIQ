@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "PerfectIQ — YouTube Growth Studio",
   "short_name": "PerfectIQ",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Channel analytics, keyword research, SEO scorecards, competitor tracking and video ideas, right on YouTube.",
   "action": {
     "default_popup": "popup.html",
@@ -33,7 +33,9 @@
     "tabs",
     "contextMenus",
     "downloads",
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "alarms",
+    "notifications"
   ],
   "host_permissions": [
     "https://www.googleapis.com/*",
@@ -42,21 +44,35 @@
     "https://www.youtube.com/*",
     "https://*.googlevideo.com/*"
   ],
-  "optional_host_permissions": ["https://*.supabase.co/*"],
+  "optional_host_permissions": [
+    "https://*.supabase.co/*"
+  ],
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["adblock.js"],
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "adblock.js"
+      ],
       "run_at": "document_start"
     },
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://studio.youtube.com/*"],
-      "js": ["studio.js"],
+      "matches": [
+        "https://studio.youtube.com/*"
+      ],
+      "js": [
+        "studio.js"
+      ],
       "run_at": "document_idle"
     }
   ]
