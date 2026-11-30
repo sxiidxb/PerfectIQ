@@ -3,9 +3,18 @@ import { Icon } from "../components/icons";
 
 const RELEASES: { version: string; date: string; note?: string; items: string[] }[] = [
   {
-    version: "1.11.2",
+    version: "1.11.3",
     date: "30 November 2026",
     note: "Current release",
+    items: [
+      "Updating or reloading the extension no longer leaves open YouTube tabs showing “Extension context invalidated.”",
+      "The watch panel and channel card now explain that the page needs a reload and offer a Reload page button.",
+      "Keyword tab errors say the same instead of repeating the raw browser message.",
+    ],
+  },
+  {
+    version: "1.11.2",
+    date: "30 November 2026",
     items: [
       "Settings now shows this device's own key, with a copy button and the device name used when it was paired.",
       "The account card explains exactly what a pairing key gives: a listed device, one key per browser, nothing uploaded, no extra quota.",

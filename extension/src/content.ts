@@ -25,6 +25,7 @@ import { mountVideoFilters, openVideoFilters } from "./videoFilters";
 import { mountTranscriptTools, removeTranscriptTools } from "./transcriptTools";
 import { buildDiagnosticReport, recordDiagnosticError } from "./diagnostics";
 import { DOWNLOAD_PAGE, checkForUpdate } from "./updates";
+import { isExtensionContextLost } from "../../shared/runtimeErrors";
 
 const PANEL_HOST_ID = "perfectiq-watch-panel";
 const CARD_HOST_ID = "perfectiq-channel-stats";
@@ -68,6 +69,7 @@ let keywordKey = "";
 let keywordBusy = false;
 let keywordError = "";
 let latestVersion = "";
+let disconnected = false;
 
 function compact(n: number): string {
   if (!Number.isFinite(n)) return "0";
@@ -899,6 +901,7 @@ function dockPanel() {
 }
 
 function friendly(error: unknown, fallback: string): string {
+  if (isExtensionContextLost(error)) return "Reload this page to reconnect PerfectIQ.";
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
@@ -929,6 +932,55 @@ function panelState(text: string, isError = false) {
     hidden = true;
     panel.hidden = true;
   });
+}
+
+function reloadAction(): string {
+  return `<button data-act="reload" style="justify-self:start;border:0;border-radius:7px;background:${BLUE};color:#0b0d0f;font:inherit;font-size:11.5px;font-weight:650;padding:6px 12px;cursor:pointer">Reload page</button>`;
+}
+
+/** The extension was updated or reloaded, so this tab's script can no longer reach it. */
+function panelOffline(): void {
+  disconnected = true;
+  const root = ensurePanel();
+  const panel = root.querySelector(".panel") as HTMLElement;
+  dockPanel();
+  panel.hidden = false;
+  panel.classList.remove("collapsed");
+  panel.innerHTML = `
+    <div class="head">
+      <span class="piql" style="width:22px;height:22px">IQ</span>
+      <span class="brandname">PerfectIQ</span>
+      <span class="ver">v${VERSION}</span>
+      <span class="grow"></span>
+      <button class="iconb" data-act="hide">×</button>
+    </div>
+    <div style="padding:14px;display:grid;gap:9px">
+      <strong style="font-size:12.5px;color:#e9eef7">Reload this page to reconnect</strong>
+      <span style="font-size:11px;line-height:1.5;color:${MUTED}">
+        PerfectIQ was updated or reloaded, so this tab lost its connection to the extension.
+        Your saved key, channel and watchlist are untouched.
+      </span>
+      ${reloadAction()}
+    </div>
+  `;
+  panel.querySelector("[data-act='hide']")?.addEventListener("click", () => {
+    hidden = true;
+    panel.hidden = true;
+  });
+  panel.querySelector("[data-act='reload']")?.addEventListener("click", () => location.reload());
+}
+
+function cardOffline(): void {
+  disconnected = true;
+  const root = ensureCard();
+  const card = root.querySelector(".card") as HTMLElement;
+  card.hidden = channelClosed;
+  card.innerHTML = `<div class="loading" style="display:grid;gap:9px">
+    <strong style="font-size:12.5px;color:#e9eef7">Reload this page to reconnect</strong>
+    <span style="font-size:11px;line-height:1.5">PerfectIQ was updated or reloaded, so this tab lost its connection to the extension. Nothing was lost.</span>
+    ${reloadAction()}
+  </div>`;
+  card.querySelector("[data-act='reload']")?.addEventListener("click", () => location.reload());
 }
 
 function chart(points: ViewPoint[]): string {
@@ -1232,9 +1284,11 @@ async function loadKeywords(): Promise<void> {
     keywordReport = report;
     keywordKey = keyword;
   } catch (error) {
-    keywordError = /unknown method/i.test(error instanceof Error ? error.message : "")
-      ? "Keyword research is unavailable in this build. Update the extension."
-      : friendly(error, "Could not load keyword data.");
+    keywordError = isExtensionContextLost(error)
+      ? "Reload this page to reconnect PerfectIQ."
+      : /unknown method/i.test(error instanceof Error ? error.message : "")
+        ? "Keyword research is unavailable in this build. Update the extension."
+        : friendly(error, "Could not load keyword data.");
   } finally {
     keywordBusy = false;
     renderPanel();
@@ -1512,6 +1566,18 @@ async function refresh(force = false) {
   lastKey = key;
   lastPageUrl = location.href;
 
+  if (disconnected) {
+    if (ctx.kind === "channel") {
+      channelClosed = false;
+      ensureCard();
+      cardOffline();
+      mountCard();
+    } else if (ctx.kind === "watch") {
+      panelOffline();
+    }
+    return;
+  }
+
   if (ctx.kind === "channel") {
     clearVideoUi();
     channelClosed = false;
@@ -1528,6 +1594,11 @@ async function refresh(force = false) {
       renderChannelCard(data);
     } catch (error) {
       if (key !== lastKey) return;
+      if (isExtensionContextLost(error)) {
+        cardOffline();
+        mountCard();
+        return;
+      }
       if (/unknown method/i.test(error instanceof Error ? error.message : "")) {
         const channel = await send<Channel>({ type: "piq:api", method: "channel", q: ctx.query });
         const result = await send<{ videos: Video[] }>({
@@ -1585,6 +1656,10 @@ async function refresh(force = false) {
     renderPanel();
   } catch (error) {
     if (key !== lastKey) return;
+    if (isExtensionContextLost(error)) {
+      panelOffline();
+      return;
+    }
     if (/unknown method/i.test(error instanceof Error ? error.message : "")) {
       try {
         const core = await send<Pick<VideoPanelData, "video" | "channel">>({

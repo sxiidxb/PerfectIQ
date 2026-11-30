@@ -391,13 +391,38 @@ try {
   assert.equal(responsive.overviewColumns, 1, JSON.stringify(responsive));
   assert.equal(responsive.performanceColumns, 2, JSON.stringify(responsive));
   assert.equal(responsive.similarColumns, 1, JSON.stringify(responsive));
+
+  // A reloaded extension leaves this tab's content script orphaned. The panel
+  // must offer a reload instead of printing "Extension context invalidated."
+  await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
+  await cdp.send("Page.navigate", { url: `https://www.youtube.com:${port}/watch?v=fixture-video` }, sessionId);
+  await waitFor(cdp, `document.querySelector('#perfectiq-watch-panel')?.shadowRoot?.querySelectorAll('[data-range]').length === 4`, sessionId);
+  await evaluate(cdp, `(() => {
+    window.chrome.runtime.sendMessage = () => { throw new Error('Extension context invalidated.'); };
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  })()`, sessionId);
+  await waitFor(cdp, `document.querySelector('#perfectiq-watch-panel')?.shadowRoot?.textContent.includes('Reload this page to reconnect')`, sessionId);
+  const offline = await evaluate(cdp, `(() => {
+    const root = document.querySelector('#perfectiq-watch-panel').shadowRoot;
+    return {
+      reload: Boolean(root.querySelector('[data-act="reload"]')),
+      rawError: root.textContent.includes('Extension context invalidated'),
+      text: root.textContent
+    };
+  })()`, sessionId);
+  assert.equal(offline.reload, true);
+  assert.equal(offline.rawError, false);
+  assert.match(offline.text, /saved key, channel and watchlist are untouched/);
+  await screenshot(cdp, "dom-panel-offline.png", sessionId);
+
   assert.deepEqual(exceptions, []);
 
   console.log(JSON.stringify({
     watch: { docked: watch.docked, outlier: watch.outlier, metadataChecks: overview.checks, savedDots: firstWeek.dots },
     channel: { inline: channel.beforeTabs, similar: channel.similar, expandedTiles: sheet.tiles, responsive },
+    offline: { reloadButton: offline.reload, rawErrorHidden: !offline.rawError },
     consoleErrors: exceptions.length,
-    screenshots: ["screenshots/dom-watch-insights.png", "screenshots/dom-channel-insights.png"],
+    screenshots: ["screenshots/dom-watch-insights.png", "screenshots/dom-channel-insights.png", "screenshots/dom-panel-offline.png"],
   }, null, 2));
 } finally {
   cdp?.ws?.close();

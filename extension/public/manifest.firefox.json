@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "PerfectIQ — YouTube Growth Studio",
   "short_name": "PerfectIQ",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "description": "Channel analytics, keyword research, SEO scorecards, competitor tracking and video ideas, right on YouTube.",
   "action": {
     "default_popup": "popup.html",
