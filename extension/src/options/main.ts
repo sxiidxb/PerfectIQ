@@ -1,5 +1,5 @@
 import "./options.css";
-import { extensionAuthConfig, formatPairingCode } from "../../../shared/extensionAuth";
+import { createDeviceId, extensionAuthConfig, formatPairingCode } from "../../../shared/extensionAuth";
 import { DOWNLOAD_PAGE, checkForUpdate } from "../updates";
 
 const YT_KEY = "youtubeApiKey";
@@ -199,32 +199,87 @@ adBlock.addEventListener("change", () => {
 /* Account pairing ---------------------------------------------------- */
 
 let paired = false;
+let deviceId = "";
+let currentAccount: { email: string; deviceLabel: string | null; pairedAt: number | null } | null = null;
 
-function setPaired(value: boolean, email = ""): void {
-  paired = value;
-  pairConnect.hidden = value;
-  pairDisconnect.hidden = !value;
-  pairCode.disabled = value || !extensionAuthConfig;
-  if (value) {
+const deviceKeyEl = document.getElementById("devicekey") as HTMLElement;
+const deviceMeta = document.getElementById("devicemeta") as HTMLElement;
+const deviceCopy = document.getElementById("devicecopy") as HTMLButtonElement;
+const deviceStatus = document.getElementById("devicestatus") as HTMLElement;
+
+function showDevice(text: string, tone: "ok" | "err" | "muted" = "muted"): void {
+  deviceStatus.textContent = text;
+  deviceStatus.className = `options-status ${tone}`;
+}
+
+function shortDeviceKey(value: string): string {
+  if (!value) return "…";
+  return value.length > 22 ? `${value.slice(0, 14)}…${value.slice(-4)}` : value;
+}
+
+function renderDevice(): void {
+  deviceKeyEl.textContent = shortDeviceKey(deviceId);
+  deviceKeyEl.title = deviceId || "Created the first time this extension runs";
+  deviceCopy.disabled = !deviceId;
+  if (currentAccount) {
+    const name = currentAccount.deviceLabel || "This device";
+    const pairedOn = currentAccount.pairedAt ? new Date(currentAccount.pairedAt).toLocaleDateString() : "";
+    deviceMeta.textContent = pairedOn ? `${name} · paired ${pairedOn}` : name;
+  } else {
+    deviceMeta.textContent = "Not connected — this key belongs to this browser alone.";
+  }
+}
+
+function applyAccount(value: unknown): void {
+  const account = value && typeof value === "object" ? value as Record<string, unknown> : null;
+  const email = typeof account?.email === "string" ? account.email.trim() : "";
+  const label = typeof account?.deviceLabel === "string" ? account.deviceLabel.trim().slice(0, 48) : "";
+  const pairedAt = typeof account?.pairedAt === "number" && Number.isFinite(account.pairedAt) ? account.pairedAt : null;
+  currentAccount = email ? { email, deviceLabel: label || null, pairedAt } : null;
+  paired = Boolean(email);
+  pairConnect.hidden = paired;
+  pairDisconnect.hidden = !paired;
+  pairCode.disabled = paired || !extensionAuthConfig;
+  if (paired) {
     showPair(`Connected as ${email}.`, "ok");
     markStep("pair", email, "ok");
   } else {
     markStep("pair", "optional · not connected", "muted");
   }
+  renderDevice();
 }
 
-chrome.storage.local.get(["piq:account"], (items) => {
-  const account = items["piq:account"] as { email?: unknown } | undefined;
-  const email = typeof account?.email === "string" ? account.email : "";
-  setPaired(Boolean(email), email);
-  if (!paired) {
-    if (!extensionAuthConfig) {
-      pairConnect.disabled = true;
-      markStep("pair", "optional · not configured", "muted");
-      showPair("Account pairing is not configured in this build yet.", "muted");
-    } else {
-      showPair("Generate a code on the PerfectIQ website for this device, then enter it here. Every device has its own code.", "muted");
+chrome.storage.local.get(["piq:account", "piq:deviceId"], (items) => {
+  const storedId = typeof items["piq:deviceId"] === "string" ? items["piq:deviceId"] : "";
+  const useStored = /^[A-Za-z0-9._:-]{8,128}$/.test(storedId);
+  deviceId = useStored ? storedId : createDeviceId();
+  const finish = (): void => {
+    applyAccount(items["piq:account"]);
+    if (!paired) {
+      if (!extensionAuthConfig) {
+        pairConnect.disabled = true;
+        markStep("pair", "optional · not configured", "muted");
+        showPair("Account pairing is not configured in this build. Everything here works without it.", "muted");
+      } else {
+        showPair("Optional: generate a code on the PerfectIQ website for this device, then enter it here. Every device has its own code.", "muted");
+      }
     }
+  };
+  if (useStored) finish();
+  else chrome.storage.local.set({ "piq:deviceId": deviceId }, finish);
+});
+
+deviceCopy.addEventListener("click", async () => {
+  if (!deviceId) return;
+  if (!navigator.clipboard) {
+    showDevice("Clipboard is unavailable here — select the key and copy it manually.", "err");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(deviceId);
+    showDevice("Device key copied. It identifies this browser; it is not a pairing code.", "ok");
+  } catch {
+    showDevice("Clipboard is blocked — select the key and copy it manually.", "err");
   }
 });
 
@@ -249,13 +304,14 @@ pairConnect.addEventListener("click", () => {
       showPair(typeof result?.error === "string" ? result.error : error?.message ?? "The account could not be connected.", "err");
       return;
     }
-    const email = typeof result?.data?.email === "string" ? result.data.email : "";
-    if (!email) {
+    const account = result?.data && typeof result.data === "object" ? result.data as Record<string, unknown> : null;
+    if (!account || typeof account.email !== "string" || !account.email) {
       showPair("The pairing service returned an invalid account.", "err");
       return;
     }
     pairCode.value = "";
-    setPaired(true, email);
+    applyAccount(account);
+    showDevice("Pairing code used. This device's key stays the same; keep it private.", "ok");
   });
 });
 
@@ -268,7 +324,7 @@ pairDisconnect.addEventListener("click", () => {
       showPair(error.message ?? "The account could not be disconnected.", "err");
       return;
     }
-    setPaired(false);
-    showPair("Account disconnected.", "muted");
+    applyAccount(null);
+    showPair("Account disconnected. This device keeps its own key and everything still works.", "muted");
   });
 });

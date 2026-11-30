@@ -220,6 +220,9 @@ export async function handlePairingRequest(request: Request): Promise<Response> 
         displayName: result.display_name,
         deviceId: input.deviceId,
         pairedAt: Date.parse(result.paired_at),
+        deviceLabel: typeof result.device_label === "string" && result.device_label.trim()
+          ? result.device_label.trim().slice(0, MAX_DEVICE_LABEL)
+          : null,
       },
       deviceToken,
     });

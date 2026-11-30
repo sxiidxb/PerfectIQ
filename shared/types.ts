@@ -125,6 +125,8 @@ export interface ExtensionAccount {
   displayName: string;
   deviceId: string;
   pairedAt: number;
+  /** Name the account holder gave this device when generating its pairing code. */
+  deviceLabel?: string | null;
 }
 
 export interface PairingResult {

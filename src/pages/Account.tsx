@@ -178,6 +178,11 @@ function PairingPanel({ email }: { email: string }) {
         <span className="badge badge-muted">10-minute code</span>
       </div>
       <p>Each device gets its own code. Generate one, enter it in that browser's installed extension, then generate another for your next device — existing codes keep working until they expire.</p>
+      <ul className="fit-notes pairing-gives">
+        <li>A code connects <strong>one browser</strong> to this account, so the account page can show which devices you signed in.</li>
+        <li>It adds nothing paid: no quota, credits, extra data or cloud sync — panels, watchlist and history stay on that device.</li>
+        <li>Once used, that browser is linked and its permanent <strong>device key</strong> is shown in the extension under Settings → PerfectIQ account. Codes are never stored here.</li>
+      </ul>
       <div className="auth-form">
         <label htmlFor="pair-device-label">Device name <span className="fine-print">optional</span></label>
         <div className="auth-form-row">

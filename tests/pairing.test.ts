@@ -151,7 +151,7 @@ test("exchange returns the raw device token once while storing its hash", async 
   globalThis.fetch = (async (input, init) => {
     assert.ok(String(input).endsWith("/rest/v1/rpc/perfectiq_exchange_pairing"));
     rpc.body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-    return Response.json({ email: "creator@example.com", display_name: "Creator", paired_at: new Date().toISOString() });
+    return Response.json({ email: "creator@example.com", display_name: "Creator", paired_at: new Date().toISOString(), device_label: "Work laptop" });
   }) as typeof globalThis.fetch;
   try {
     const response = await handlePairingRequest(new Request("https://example.supabase.co/functions/v1/perfectiq-pair", {
@@ -160,9 +160,10 @@ test("exchange returns the raw device token once while storing its hash", async 
       body: JSON.stringify({ action: "exchange", code: "ABCDEFGHJK", deviceId: "device-12345678" }),
     }));
     assert.equal(response.status, 200);
-    const result = await response.json() as { account: { deviceId: string }; deviceToken: string };
+    const result = await response.json() as { account: { deviceId: string; deviceLabel: string | null }; deviceToken: string };
     assert.match(result.deviceToken, /^[A-Za-z0-9_-]{43}$/);
     assert.equal(result.account.deviceId, "device-12345678");
+    assert.equal(result.account.deviceLabel, "Work laptop");
     assert.equal(rpc.body?.p_token_hash, createHash("sha256").update(result.deviceToken).digest("hex"));
     assert.equal(rpc.body?.p_code_hash, createHash("sha256").update("ABCDEFGHJK").digest("hex"));
   } finally {

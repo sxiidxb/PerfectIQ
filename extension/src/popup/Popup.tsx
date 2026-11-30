@@ -696,7 +696,7 @@ export default function Popup() {
           </span>
           <span className="piq-account-copy">
             <strong title={account ?? "Local workspace"}>{account ?? "Local workspace"}</strong>
-            <small>{account ? "Account connected" : extensionAuthConfig ? "Account required" : "Saved on this device"}</small>
+            <small>{account ? "Device connected" : extensionAuthConfig ? "Optional account" : "Saved on this device"}</small>
           </span>
           {account && (
             <button type="button" className="piq-disconnect" onClick={() => void disconnect()}>Disconnect</button>

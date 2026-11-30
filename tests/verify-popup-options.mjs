@@ -348,6 +348,12 @@ try {
   await waitFor(cdp, `document.querySelector('#adstatus')?.textContent.includes('Ad blocking is off')`, sessionId);
   assert.equal(await evaluate(cdp, `document.querySelector('#pairconnect').disabled`, sessionId), true);
   assert.match(await evaluate(cdp, `document.querySelector('#pairstatus').textContent`, sessionId), /not configured/i);
+  assert.match(await evaluate(cdp, `document.querySelector('#devicekey').textContent`, sessionId), /^piq-/);
+  assert.match(await evaluate(cdp, `document.querySelector('#devicemeta').textContent`, sessionId), /belongs to this browser/i);
+  assert.match(await evaluate(cdp, `document.querySelector('.options-subhead').textContent`, sessionId), /What a pairing key gives you/i);
+  assert.equal(await evaluate(cdp, `document.querySelectorAll('.options-subhead + .options-list li').length`, sessionId), 4);
+  await evaluate(cdp, `document.querySelector('#devicekey').scrollIntoView({ block: 'center' })`, sessionId);
+  await screenshot(cdp, "options-account.png", sessionId);
   await evaluate(cdp, `document.querySelector('#adblock').click()`, sessionId);
   await waitFor(cdp, `document.querySelector('#adstatus')?.textContent.includes('enabled for YouTube')`, sessionId);
   assert.equal(await evaluate(cdp, `JSON.parse(localStorage.getItem('__piqBrowserTestStorage'))['piq:adBlockEnabled']`, sessionId), true);
@@ -372,10 +378,10 @@ try {
   console.log(JSON.stringify({
     popup: { free: popup.free, menuRows: popup.menuRows, qualityChoices: qualities.count, selectedDownload: downloadCall.format.itag },
     controls: { adBlockToggle: true, transcript: true, coach: true, disconnect: true },
-    options: { pairingConfigurationState: true, adBlockPersistence: true, channelAndKeysSaved: true },
+    options: { pairingConfigurationState: true, deviceKeyShown: true, pairingExplainer: true, adBlockPersistence: true, channelAndKeysSaved: true },
     badResponses: badResponses.length,
     consoleErrors: exceptions.length,
-    screenshots: ["screenshots/popup-quality-selection.png", "screenshots/options-controls.png"],
+    screenshots: ["screenshots/popup-quality-selection.png", "screenshots/options-controls.png", "screenshots/options-account.png"],
   }, null, 2));
 } finally {
   cdp?.ws?.close();

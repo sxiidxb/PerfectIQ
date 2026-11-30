@@ -98,17 +98,40 @@
       <section class="options-card">
         <h2>PerfectIQ account</h2>
         <p class="options-help">
-          Sign in on the PerfectIQ website with an email magic link, generate a pairing code for
-          <strong>this device</strong>, then enter it here. Each code expires after ten minutes,
-          pairs one device, and has its own code — no other device needs the same one.
+          Accounts are optional. Everything in PerfectIQ works without one, on this device, with no
+          sign-up and no subscription.
         </p>
-        <label class="options-label" for="paircode">Pairing code</label>
+
+        <span class="options-label">This device's key</span>
+        <div class="options-device">
+          <code id="devicekey" class="options-device-key">piq-…</code>
+          <button id="devicecopy" class="options-btn" type="button">Copy device key</button>
+          <span id="devicemeta" class="options-device-meta">Not connected — this key belongs to this browser alone.</span>
+        </div>
+        <p id="devicestatus" class="options-status" role="status"></p>
+
+        <label class="options-label" for="paircode">Pairing code from the website</label>
         <input id="paircode" type="text" autocomplete="one-time-code" spellcheck="false" placeholder="ABCDE FGHJK" maxlength="11" />
         <div class="options-actions">
           <button id="pairconnect" class="options-btn primary" type="button">Connect account</button>
           <button id="pairdisconnect" class="options-btn" type="button" hidden>Disconnect</button>
         </div>
         <p id="pairstatus" class="options-status" role="status"></p>
+
+        <p class="options-note">
+          A pairing code is single-use and expires after ten minutes. Generate it on the PerfectIQ
+          website for <strong>this device</strong> and enter it here to link this browser to your
+          account. The code itself is never stored. Codes for other devices are separate and never
+          replace this one.
+        </p>
+
+        <h3 class="options-subhead">What a pairing key gives you</h3>
+        <ul class="options-list">
+          <li>Lists this browser as a connected device on your PerfectIQ account — nothing more.</li>
+          <li>Lets you keep one key per device, so pairing a second browser leaves this one working.</li>
+          <li>Uploads nothing: panels, watchlist, alerts and history stay in this browser.</li>
+          <li>Adds no quota, credits or premium data. Every feature works without pairing.</li>
+        </ul>
       </section>
 
       <section class="options-card">

@@ -61,7 +61,9 @@ export function isExtensionAccount(value: unknown): value is ExtensionAccount {
     typeof account.email === "string" && account.email.length > 0 && account.email.length <= 254 &&
     typeof account.displayName === "string" && account.displayName.length > 0 &&
     typeof account.deviceId === "string" && /^[A-Za-z0-9._:-]{8,128}$/.test(account.deviceId) &&
-    typeof account.pairedAt === "number" && Number.isFinite(account.pairedAt)
+    typeof account.pairedAt === "number" && Number.isFinite(account.pairedAt) &&
+    (account.deviceLabel === undefined || account.deviceLabel === null ||
+      (typeof account.deviceLabel === "string" && account.deviceLabel.length <= 48))
   );
 }
 

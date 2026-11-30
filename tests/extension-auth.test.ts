@@ -36,6 +36,10 @@ test("device identifiers and paired accounts are shape checked", () => {
   assert.equal(isExtensionAccount(account), true);
   assert.equal(isExtensionAccount({ ...account, deviceId: "short" }), false);
   assert.equal(isExtensionAccount({ ...account, pairedAt: Number.NaN }), false);
+  assert.equal(isExtensionAccount({ ...account, deviceLabel: "Work laptop" }), true);
+  assert.equal(isExtensionAccount({ ...account, deviceLabel: null }), true);
+  assert.equal(isExtensionAccount({ ...account, deviceLabel: "x".repeat(49) }), false);
+  assert.equal(isExtensionAccount({ ...account, deviceLabel: 5 }), false);
 });
 
 test("pairing exchange sends the normalized code and validates the token", async () => {
