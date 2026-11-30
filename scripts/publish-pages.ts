@@ -41,9 +41,10 @@ function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
+class PublishError extends Error {}
+
 function fail(message: string): never {
-  console.error(`publish-pages: ${message}`);
-  process.exit(1);
+  throw new PublishError(message);
 }
 
 function artifactPath(path: string): boolean {
@@ -142,4 +143,9 @@ function main(): void {
   }
 }
 
-main();
+try {
+  main();
+} catch (error) {
+  console.error(`publish-pages: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+}
