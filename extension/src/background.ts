@@ -64,6 +64,26 @@ const DOWNLOAD_VIDEO_MENU = "piq-download-video";
 const DOWNLOAD_AUDIO_MENU = "piq-download-audio";
 let badgeTimer: ReturnType<typeof setTimeout> | undefined;
 
+/**
+ * Public reads are cached briefly. The YouTube Data API costs quota per call,
+ * and panels re-request the same channel and video lists constantly, so five
+ * minutes of reuse keeps a free key viable for normal browsing.
+ */
+const READ_CACHE_TTL = 5 * 60_000;
+const readCache = new Map<string, { at: number; value: unknown }>();
+
+async function cachedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = readCache.get(key);
+  if (hit && Date.now() - hit.at < READ_CACHE_TTL) return hit.value as T;
+  const value = await load();
+  readCache.set(key, { at: Date.now(), value });
+  if (readCache.size > 60) {
+    const oldest = [...readCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (oldest) readCache.delete(oldest[0]);
+  }
+  return value;
+}
+
 function storageResult(callback: () => void): void {
   void chrome.runtime.lastError;
   callback();
@@ -613,23 +633,33 @@ async function handle(message: any): Promise<unknown> {
     case "status":
       return status();
 
-    case "channel":
-      return resolveChannel(String(message.q ?? ""), key);
+    case "channel": {
+      const query = String(message.q ?? "");
+      return cachedRead(`channel:${key ? "live" : "demo"}:${query}`, () => resolveChannel(query, key));
+    }
 
-    case "videos":
-      return { videos: await resolveVideos(String(message.id ?? ""), key) };
+    case "videos": {
+      const id = String(message.id ?? "");
+      return cachedRead(`videos:${key ? "live" : "demo"}:${id}`, async () => ({
+        videos: await resolveVideos(id, key),
+      }));
+    }
 
     case "keywords": {
       const q = String(message.q ?? "").trim();
-      if (!key) return demoKeywordReport(q);
-      return client(key).fetchKeywordReport(q);
+      return cachedRead(`keywords:${key ? "live" : "demo"}:${q}`, async () => {
+        if (!key) return demoKeywordReport(q);
+        return client(key).fetchKeywordReport(q);
+      });
     }
 
     case "trending": {
       const region = String(message.region ?? "US");
       const category = String(message.category ?? "0");
-      if (!key) return { videos: demoTrending(region, category) };
-      return { videos: await client(key).fetchTrending(region, category) };
+      return cachedRead(`trending:${key ? "live" : "demo"}:${region}:${category}`, async () => {
+        if (!key) return { videos: demoTrending(region, category) };
+        return { videos: await client(key).fetchTrending(region, category) };
+      });
     }
 
     case "compare": {
@@ -638,9 +668,11 @@ async function handle(message: any): Promise<unknown> {
         .filter(Boolean)
         .slice(0, 4);
       if (!queries.length) throw new Error("Add at least one channel to compare.");
-      if (!key) return { channels: queries.map((q: string) => demoChannel(q)) };
-      const c = client(key);
-      return { channels: await Promise.all(queries.map((q: string) => c.fetchChannel(q))) };
+      return cachedRead(`compare:${key ? "live" : "demo"}:${queries.join("|")}`, async () => {
+        if (!key) return { channels: queries.map((q: string) => demoChannel(q)) };
+        const c = client(key);
+        return { channels: await Promise.all(queries.map((q: string) => c.fetchChannel(q))) };
+      });
     }
 
     case "channelPanel":

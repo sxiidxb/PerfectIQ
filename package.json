@@ -1,6 +1,6 @@
 {
   "name": "perfectiq",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,7 +20,8 @@
     "package:ext": "npm run build:ext && npm run build:firefox && node scripts/package-extension.ts",
     "build:release": "npm run package:ext && npm run build",
     "publish:pages": "bun run scripts/publish-pages.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "ci": "bun x tsc --noEmit && bun run test && bun run package:ext && bun run build"
   },
   "dependencies": {
     "hono": "^4.6.14",

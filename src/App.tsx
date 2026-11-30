@@ -15,14 +15,21 @@ import SeoStudio from "./pages/SeoStudio";
 import Competitors from "./pages/Competitors";
 import Trends from "./pages/Trends";
 import Ideas from "./pages/Ideas";
+import Coach from "./pages/Coach";
+import Shorts from "./pages/Shorts";
 import DownloadPage from "./pages/Download";
 import InstallPage from "./pages/Install";
 import AccountPage from "./pages/Account";
+import HelpPage from "./pages/Help";
+import PrivacyPage from "./pages/Privacy";
+import ChangelogPage from "./pages/Changelog";
 import { isBrowserId, type BrowserId } from "./lib/downloads";
 
 const ROUTES = [
   { id: "dashboard", label: "Dashboard", icon: "dashboard" },
   { id: "videos", label: "Videos", icon: "video" },
+  { id: "coach", label: "AI Coach", icon: "spark" },
+  { id: "shorts", label: "Shorts scorecard", icon: "video" },
   { id: "thumbnails", label: "AI thumbnails", icon: "image" },
   { id: "fit", label: "Creator Fit", icon: "target" },
   { id: "dna", label: "Title DNA", icon: "dna" },
@@ -33,13 +40,33 @@ const ROUTES = [
   { id: "ideas", label: "Idea engine", icon: "ideas" },
 ] as const;
 
-type RouteId = (typeof ROUTES)[number]["id"] | "home" | "download" | "install" | "account" | "connect" | `install:${BrowserId}`;
+type RouteId =
+  | (typeof ROUTES)[number]["id"]
+  | "home"
+  | "download"
+  | "install"
+  | "account"
+  | "connect"
+  | "help"
+  | "privacy"
+  | "changelog"
+  | `install:${BrowserId}`;
 
 function currentRoute(): RouteId {
   const raw = window.location.hash.replace(/^#\/?/, "").split("?")[0];
   if (!raw) return isExtension ? "dashboard" : "home";
   if (raw === "home") return "home";
-  if (raw === "download" || raw === "install" || raw === "account" || raw === "connect") return raw;
+  if (
+    raw === "download" ||
+    raw === "install" ||
+    raw === "account" ||
+    raw === "connect" ||
+    raw === "help" ||
+    raw === "privacy" ||
+    raw === "changelog"
+  ) {
+    return raw;
+  }
   if (raw.startsWith("install/")) {
     const browser = raw.slice("install/".length);
     return isBrowserId(browser) ? `install:${browser}` : "install";
@@ -75,11 +102,18 @@ export default function App() {
   if (route.startsWith("install:")) return <InstallPage browser={route.slice("install:".length) as BrowserId} />;
   if (route === "account") return <AccountPage />;
   if (route === "connect") return <AccountPage connect />;
+  if (route === "help") return <HelpPage />;
+  if (route === "privacy") return <PrivacyPage />;
+  if (route === "changelog") return <ChangelogPage />;
 
   const page = (() => {
     switch (route) {
       case "videos":
         return <Videos />;
+      case "coach":
+        return <Coach />;
+      case "shorts":
+        return <Shorts />;
       case "thumbnails":
         return <Thumbnails />;
       case "dna":

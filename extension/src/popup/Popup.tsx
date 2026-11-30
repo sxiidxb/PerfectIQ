@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApiStatus, Channel, Video } from "../../../shared/types";
 import type { MediaFormat, PlayerMedia } from "../../../shared/media";
 import { extensionAuthConfig, formatPairingCode } from "../../../shared/extensionAuth";
+import { formatDiagnosticReport, type DiagnosticReport } from "../diagnostics";
 import { send } from "../../../src/lib/extension";
 import { Logo } from "../../../src/components/Logo";
 import { compact, initials, hueFrom, money, pct, scoreTone, timeAgo } from "../../../src/lib/format";
@@ -114,7 +115,7 @@ function isYouTubeUrl(url?: string): boolean {
     const parsed = new URL(url);
     return (
       (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-      ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"].includes(parsed.hostname)
+      /(^|\.)youtube\.com$/i.test(parsed.hostname)
     );
   } catch {
     return false;
@@ -331,6 +332,7 @@ export default function Popup() {
   const [pairBusy, setPairBusy] = useState(false);
   const [adBlockEnabled, setAdBlockEnabled] = useState(true);
   const [toolAction, setToolAction] = useState<ToolAction | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [routeBusy, setRouteBusy] = useState<string | null>(null);
   const [media, setMedia] = useState<PlayerMedia | null>(null);
@@ -486,6 +488,32 @@ export default function Popup() {
       void send<boolean>({ type: "piq:open-options" }).catch((openError: unknown) => {
         setNotice({ tone: "error", text: friendlyError(openError, "Settings could not be opened.") });
       });
+    }
+  }
+
+  async function diagnose() {
+    if (diagBusy) return;
+    setDiagBusy(true);
+    setNotice(null);
+    try {
+      const tab = await activeTab();
+      if (tab.id === undefined || !isYouTubeUrl(tab.url)) {
+        setNotice({ tone: "error", text: "Open a YouTube or Studio tab, then run diagnostics." });
+        return;
+      }
+      const report = await messageTab<DiagnosticReport>(tab.id, { type: "piq:diagnostics" });
+      const passed = report.checks.filter((entry) => entry.ok).length;
+      const summary = `${passed}/${report.checks.length} checks passed on ${report.surface}.`;
+      try {
+        await navigator.clipboard.writeText(formatDiagnosticReport(report));
+        setNotice({ tone: "success", text: `${summary} Report copied to the clipboard.` });
+      } catch {
+        setNotice({ tone: "success", text: summary });
+      }
+    } catch (diagnosticError) {
+      setNotice({ tone: "error", text: friendlyError(diagnosticError, "Diagnostics could not run on this tab.") });
+    } finally {
+      setDiagBusy(false);
     }
   }
 
@@ -832,6 +860,7 @@ export default function Popup() {
         <section className="piq-menu-section" aria-labelledby="piq-tools-title">
           <h2 id="piq-tools-title">Tools</h2>
           <div className="piq-menu-panel">
+            <MenuButton icon="audit" label="Diagnose" detail={diagBusy ? "Collecting checks…" : "Copy a report of what mounted"} onClick={() => void diagnose()} disabled={diagBusy} />
             <MenuButton icon="filters" label="Video filters" detail="Filter the current YouTube results" onClick={() => void openFilters()} disabled={Boolean(toolAction)} />
             <MenuButton icon="transcript" label="Transcript & summary" detail="Open the current video transcript" onClick={() => void openTranscript()} disabled={Boolean(toolAction)} />
             <MenuButton icon="download" label="Download video/audio" detail={toolAction === "download" ? "Checking media…" : "Choose from available media qualities"} onClick={() => void loadMedia()} disabled={Boolean(toolAction)} />

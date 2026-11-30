@@ -23,6 +23,8 @@ import { syncFeedBadges } from "./feedBadges";
 import { mountShortsScorecard, refreshShortsScorecard, removeShortsScorecard } from "./shorts";
 import { mountVideoFilters, openVideoFilters } from "./videoFilters";
 import { mountTranscriptTools, removeTranscriptTools } from "./transcriptTools";
+import { buildDiagnosticReport, recordDiagnosticError } from "./diagnostics";
+import { DOWNLOAD_PAGE, checkForUpdate } from "./updates";
 
 const PANEL_HOST_ID = "perfectiq-watch-panel";
 const CARD_HOST_ID = "perfectiq-channel-stats";
@@ -65,6 +67,7 @@ let keywordReport: KeywordReport | null = null;
 let keywordKey = "";
 let keywordBusy = false;
 let keywordError = "";
+let latestVersion = "";
 
 function compact(n: number): string {
   if (!Number.isFinite(n)) return "0";
@@ -900,6 +903,7 @@ function friendly(error: unknown, fallback: string): string {
 }
 
 function panelState(text: string, isError = false) {
+  if (isError) recordDiagnosticError("panel", text);
   const root = ensurePanel();
   const panel = root.querySelector(".panel") as HTMLElement;
   dockPanel();
@@ -1297,7 +1301,7 @@ function renderPanel() {
   panel.innerHTML = `
     <div class="head">
       <span class="piql" style="width:22px;height:22px" title="PerfectIQ ${grade} · ${outlier}">IQ</span>
-      <div class="tabs">
+      <div class="tabs" role="tablist" aria-label="PerfectIQ panels">
         ${(
           [
             ["views", "Views"],
@@ -1306,7 +1310,10 @@ function renderPanel() {
             ["coach", "AI Coach"],
           ] as const
         )
-          .map(([id, label]) => `<button class="tab ${panelTab === id ? "active" : ""}" data-tab="${id}">${label}</button>`)
+          .map(
+            ([id, label]) =>
+              `<button class="tab ${panelTab === id ? "active" : ""}" data-tab="${id}" role="tab" id="piq-tab-${id}" aria-selected="${panelTab === id}" aria-controls="piq-tab-body" tabindex="${panelTab === id ? "0" : "-1"}">${label}</button>`
+          )
           .join("")}
       </div>
       <button class="iconb" data-act="collapse" title="Collapse">${collapsed ? "+" : "–"}</button>
@@ -1323,10 +1330,13 @@ function renderPanel() {
         </div>
       </div>
     </div>
-    <div class="body">${body}</div>
+    <div class="body" id="piq-tab-body" role="tabpanel" aria-labelledby="piq-tab-${panelTab}">${body}</div>
     <div class="foot">
       <button class="link" data-act="timeline">View full timeline (${data.changes.length})</button>
-      <span class="mut" style="font-size:10px">Score ${score}</span>
+      <span style="display:inline-flex;align-items:center;gap:8px">
+        ${latestVersion ? `<button class="link" data-act="update">Update v${latestVersion} ↗</button>` : ""}
+        <span class="mut" style="font-size:10px">Score ${score}</span>
+      </span>
     </div>
   `;
 
@@ -1336,6 +1346,26 @@ function renderPanel() {
       renderPanel();
       if (panelTab === "keywords" && !keywordReport && !keywordBusy) void loadKeywords();
     });
+  });
+
+  panel.querySelector<HTMLElement>(".tabs")?.addEventListener("keydown", (event) => {
+    const order = ["views", "overview", "keywords", "coach"] as const;
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const index = order.indexOf(panelTab);
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+        ? order.length - 1
+        : event.key === "ArrowRight"
+        ? (index + 1) % order.length
+        : (index - 1 + order.length) % order.length;
+    panelTab = order[next]!;
+    renderPanel();
+    panel.querySelector<HTMLElement>(`#piq-tab-${panelTab}`)?.focus();
+    if (panelTab === "keywords" && !keywordReport && !keywordBusy) void loadKeywords();
   });
 
   panel.querySelectorAll<HTMLElement>("[data-range]").forEach((button) => {
@@ -1383,6 +1413,9 @@ function renderPanel() {
     el.addEventListener("click", () => void loadKeywords())
   );
   panel.querySelector("[data-act='kw-site']")?.addEventListener("click", () => openWeb("keywords"));
+  panel.querySelector("[data-act='update']")?.addEventListener("click", () =>
+    window.open(DOWNLOAD_PAGE, "_blank", "noopener,noreferrer")
+  );
   panel.querySelector("[data-act='coach']")?.addEventListener("click", () => void runCoach());
   panel.querySelector("[data-act='coach-site']")?.addEventListener("click", () => openWeb("coach"));
 }
@@ -1568,6 +1601,7 @@ async function refresh(force = false) {
       }
     }
     current = null;
+    recordDiagnosticError("videoPanel", error);
     panelState(friendly(error, "Could not load video analytics."), true);
   }
 }
@@ -1588,6 +1622,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     renderPanel();
     if (!coachResult && !coachBusy) void runCoach();
     sendResponse({ data: true });
+    return;
+  }
+  if (message?.type === "piq:diagnostics") {
+    sendResponse({ data: buildDiagnosticReport() });
     return;
   }
   if (message?.type === "piq:open-filters") {
@@ -1635,15 +1673,27 @@ window.addEventListener("yt-navigate-start", () => setTimeout(() => void refresh
 window.addEventListener("hashchange", () => setTimeout(() => void refresh(true), 400));
 window.addEventListener("popstate", () => setTimeout(() => void refresh(true), 400));
 
-// Safety net: YouTube sometimes swaps the URL without firing an event.
+// Safety net: YouTube sometimes swaps the URL without firing an event. Slower
+// cadence than before, paused in background tabs, and it only re-docks when the
+// host actually lost its place so it never fights video playback.
 setInterval(() => {
+  if (document.hidden) return;
   if (location.href !== lastPageUrl) void refresh();
   syncFeedBadges();
   if (context()?.kind === "channel" && cardHost && !cardHost.parentElement) mountCard();
-  if (panelHost) dockPanel();
+  if (panelHost && !panelHost.isConnected) dockPanel();
   if (context()?.kind === "channel") mountChannelStatsButton();
   else document.getElementById("piq-stats-btn")?.remove();
-}, 1500);
+}, 2000);
+
+window.addEventListener("resize", () => {
+  if (panelHost) dockPanel();
+}, { passive: true });
 
 mountVideoFilters();
+void checkForUpdate().then((info) => {
+  if (!info?.updateAvailable) return;
+  latestVersion = info.latest;
+  if (current) renderPanel();
+});
 setTimeout(() => void refresh(true), 900);

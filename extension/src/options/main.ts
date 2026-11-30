@@ -1,5 +1,6 @@
 import "./options.css";
 import { extensionAuthConfig, formatPairingCode } from "../../../shared/extensionAuth";
+import { DOWNLOAD_PAGE, checkForUpdate } from "../updates";
 
 const YT_KEY = "youtubeApiKey";
 const MY_CHANNEL = "myChannel";
@@ -45,6 +46,29 @@ function showPair(text: string, tone: "ok" | "err" | "muted" = "muted") {
   pairStatus.className = `options-status ${tone}`;
 }
 
+function markStep(id: "install" | "channel" | "key" | "pair", text: string, tone: "ok" | "muted"): void {
+  const el = document.getElementById(`step-${id}`);
+  if (!el) return;
+  el.textContent = text;
+  el.className = `options-status ${tone}`;
+}
+
+markStep("install", "installed and running", "ok");
+
+void checkForUpdate().then((info) => {
+  const note = document.getElementById("update-note");
+  if (!note || !info?.updateAvailable) return;
+  note.hidden = false;
+  note.textContent = `Update available: PerfectIQ ${info.latest} (you have ${info.current}). `;
+  const link = document.createElement("a");
+  link.className = "options-link";
+  link.href = DOWNLOAD_PAGE;
+  link.target = "_blank";
+  link.rel = "noreferrer";
+  link.textContent = "Download the new ZIP ↗";
+  note.append(link);
+});
+
 /* Your channel ------------------------------------------------------- */
 
 chrome.storage.local.get([MY_CHANNEL], (items) => {
@@ -52,6 +76,7 @@ chrome.storage.local.get([MY_CHANNEL], (items) => {
   if (saved) {
     myChannel.value = saved;
     showChannel(`Saved — the studio opens ${saved} first.`, "ok");
+    markStep("channel", saved, "ok");
   } else {
     showChannel("No channel saved yet — the studio opens a sample channel.", "muted");
   }
@@ -65,12 +90,14 @@ document.getElementById("chsave")?.addEventListener("click", () => {
   }
   chrome.storage.local.set({ [MY_CHANNEL]: value }, () => {
     showChannel(`Saved. ${value} will open by default and be the “You” side of comparisons.`, "ok");
+    markStep("channel", value, "ok");
   });
 });
 
 document.getElementById("chclear")?.addEventListener("click", () => {
   chrome.storage.local.set({ [MY_CHANNEL]: "" }, () => {
     myChannel.value = "";
+    markStep("channel", "not set", "muted");
     showChannel("Removed.", "muted");
   });
 });
@@ -86,6 +113,7 @@ chrome.storage.local.get([YT_KEY], (items) => {
   if (saved) {
     input.value = saved;
     show("A key is saved. Live YouTube data is on.", "ok");
+    markStep("key", "live data on", "ok");
   } else {
     show("No key saved — PerfectIQ is running on demo data.", "muted");
   }
@@ -99,12 +127,14 @@ document.getElementById("save")?.addEventListener("click", () => {
   }
   chrome.storage.local.set({ [YT_KEY]: value }, () => {
     show("Saved. Open YouTube or the studio to see live data.", "ok");
+    markStep("key", "live data on", "ok");
   });
 });
 
 document.getElementById("clear")?.addEventListener("click", () => {
   chrome.storage.local.set({ [YT_KEY]: "" }, () => {
     input.value = "";
+    markStep("key", "demo mode", "muted");
     show("Key removed — back to demo data.", "muted");
   });
 });
@@ -175,7 +205,12 @@ function setPaired(value: boolean, email = ""): void {
   pairConnect.hidden = value;
   pairDisconnect.hidden = !value;
   pairCode.disabled = value || !extensionAuthConfig;
-  if (value) showPair(`Connected as ${email}.`, "ok");
+  if (value) {
+    showPair(`Connected as ${email}.`, "ok");
+    markStep("pair", email, "ok");
+  } else {
+    markStep("pair", "optional · not connected", "muted");
+  }
 }
 
 chrome.storage.local.get(["piq:account"], (items) => {
@@ -185,6 +220,7 @@ chrome.storage.local.get(["piq:account"], (items) => {
   if (!paired) {
     if (!extensionAuthConfig) {
       pairConnect.disabled = true;
+      markStep("pair", "optional · not configured", "muted");
       showPair("Account pairing is not configured in this build yet.", "muted");
     } else {
       showPair("Generate a one-time code on the PerfectIQ website, then enter it here.", "muted");

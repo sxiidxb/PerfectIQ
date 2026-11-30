@@ -1,4 +1,5 @@
 import { syncInlineSuggestions } from "./inline";
+import { buildDiagnosticReport } from "./diagnostics";
 import { syncStudioTabs } from "./studioTabs";
 import { localSuggestions } from "../../shared/coach";
 import { analyzeMetadata, type SeoCheck, type SeoReport } from "../../shared/score";
@@ -1410,4 +1411,9 @@ window.addEventListener("piq:magic-fill", (event) => {
   }
   syncMetadata();
   render();
+});
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type !== "piq:diagnostics") return;
+  sendResponse({ data: buildDiagnosticReport() });
 });
