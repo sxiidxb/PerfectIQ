@@ -4,14 +4,14 @@
     {
       "browser": "chromium",
       "url": "/downloads/perfectiq-chromium.zip",
-      "size": 296655,
-      "sha256": "672fb5be2a31f4ca184bf2e12cbe9b9e88b125c6cbaff3b546f0f7da2f6a1fb4"
+      "size": 296725,
+      "sha256": "02e51508709db4ed51cb438981be23472bf92fe4df9ac4ad5a1c570ed9bba05b"
     },
     {
       "browser": "firefox",
       "url": "/downloads/perfectiq-firefox.zip",
-      "size": 297018,
-      "sha256": "4946ba2253f9f78b5edbb02d901b021d72082cc82de3ac8685803691e221b398"
+      "size": 297088,
+      "sha256": "f072cd181f75ff89f0b73b7d423f1cc3de7575e6382d6f74eda1fdce70d56d52"
     }
   ]
 }
